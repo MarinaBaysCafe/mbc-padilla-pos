@@ -1,0 +1,33 @@
+Status: Sync
+
+Checked on 2 December 2026, after Phase 4.
+
+Sign in with Google and see the cloud sync status. Orders sync as one Firestore document per order, so two phones do not overwrite each other's orders.
+
+firestore.rules was rewritten in Phase 3 with roles. Owners are the emails listed in owners(), and the example owner@gmail.com must be replaced. Other people are added in the Firestore Data tab as a document in a collection named staff, with the person's lowercase email as the document ID and a role field of manager or cashier. A manager can read and write everything and publish the public menu. A cashier can read everything and write only sales, shifts, money counts, daily stock, stock log, inventory and expenses. Removing the staff document cuts that person off. A staff1@gmail.com style account that worked before now needs a staff document.
+
+The rules cannot see inside an order, so refunds and deletes are protected by the Manager PIN on the device, not by the cloud. The rules were checked by tests-rules.js (18 checks on brackets, names, and that the lists match the app). They were not run in the Firebase emulator, because it needs a download that this environment blocks. Before publishing, try them in the Rules Playground, and sign in with a cashier account on a second phone to make sure syncing still works there.
+
+The app screens do not show the signed in role yet.
+
+New in Phase 4: MBCloud.pending() can take a list of names, for example pending(['sales', 'shifts']), so a page can check only those lists. The POS uses this for its waiting to sync chip.
+
+Roles (3 December 2026): after signing in, the app looks up the signed in account in the staff list and keeps the answer on the phone. The Sync page now shows it, for example Signed in as anna@gmail.com (Cashier). The lookup is in cloud.js (getRole): a line in the staff list gives manager or cashier. No line, but the account can list the staff, means owner. No line and it cannot list means not on the staff list, which is treated like a cashier. If the phone is offline the last saved role is kept. Signing out does not clear the saved role, so a cashier cannot get the manager screens by signing out. Signing in with an owner or manager account on that phone lifts it. The note above that the screens do not show the role is out of date.
+
+Look (3 December 2026): same header and headings as every page (shared/css/ui.css). Header buttons are Home only. The extra "Sign in" label above the Sign in with Google button is gone.
+
+POS update (7 December 2026): new synced list avail (sync_avail) for out of stock items; cashiers can write it. Fixed a sync bug that was already there: a phone that had not changed a record ignored a newer version from another phone and uploaded its old copy over it (menu, settings, sales, shifts, counter, recipes). See shared/STATUS.md. Publish the new firestore.rules.
+
+Update on 8 December 2026: free reads, Phase 1. The Sync page now uses data-listen="none", so it no longer opens 12 live listeners. The Sync now button reads each list one time (MBCloud.pullNow), uploads what waits, and stops. A toast says Up to date, or how many lists could not be read. The How it works text says the page does not watch the cloud. Files touched: apps/sync/index.html, shared/js/cloud.js. Before you rely on it: on a test phone sign in, press Sync now, and check the Firebase Usage tab shows about 12 to 24 reads for the press and no new listeners.
+
+Update on 8 December 2026: free reads, Phase 2. The role shown after Signed in as is now the saved role. It is looked up again at sign in or when it is older than 12 hours (see shared/STATUS.md), no longer on every page. If a person was added to or removed from the staff list, they can sign out and in on the Sync page to get the new role at once. Files touched: shared/js/cloud.js.
+
+Update on 8 December 2026: free reads, Phase 3 (rules reads). firestore.rules no longer reads the staff document on every request. Owners, managers and cashiers are three lists inside the rules: owners(), managers() and cashiers(), with emails in lowercase (placeholders are in the file, the owner replaces them). To add or remove a person, edit the list in the Firebase console > Firestore > Rules and press Publish. This replaces adding a document to the staff collection. A new whoami block lets a signed in person read whoami/owner, whoami/manager or whoami/cashier, and only the one that is true for them is allowed. The app does not use whoami yet. The app still finds its role in the staff collection, so keep the staff documents and make the lists match them exactly until the app is switched (a separate step, not done). A person in a list but with no staff document is shown as owner by the current app (screens only; the server still gives them only what their list allows). Publish the new rules only after the Rules Playground checks in the chat reply pass. The old rules were saved as a copy so they can be pasted back.
+
+Update on 8 December 2026: free reads, Phase 4 (usage view and safety net). New section This phone and the free reads on the Sync page: the reads this phone counted today (marinabays_cloud_reads, from the daily reset about 4 PM Philippine time), whether low data mode is on, and which lists this page is watching (none on this page). Each list row now says when it was last fully downloaded (or Not downloaded yet, or Downloaded before this update when the time is not known). A warning shows when the phone has saved data but no saved sync memory (marinabays_sync_v2, or some lists missing from it), because then it downloads every list again on every page. It shows only when signed in and the sync status is synced, so a phone that is still doing its first download does not trigger it. Tapping Sync now clears it once the memory can be saved. The list names for Out of stock and Kitchen tickets were missing on this page and are added. Files touched: apps/sync/index.html, shared/js/cloud.js.
+
+Update on 10 December 2026 (hardening Phase 0, safety net): New line Writes counted today, next to the reads line. It is a count kept on this phone only, and the free plan allows 20,000 writes a day for all phones together.
+
+Update on 11 December 2026 (hardening Phase 2, inventory that follows every sale): The list of synced lists has a new one, Stock movements. It needs the new firestore.rules (see the main STATUS.md).
+
+Update on 13 December 2026 (hardening Phase 3, reports, receipts and legal): New Phone clock line: OK, or how many minutes off the phone is. It uses server times the cloud already sends and adds no reads.
