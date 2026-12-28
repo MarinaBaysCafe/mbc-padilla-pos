@@ -4,8 +4,8 @@
    This keeps casual users out. It does not encrypt the data stored in the browser.
    An optional second PIN (the manager PIN) is needed for delete, correct, mark corrected and manual discount, see MBGuard. */
 (function () {
-  var KEY = 'marinabays_security_v1';
-  var S_OK = 'mb_unlocked', S_LAST = 'mb_last';
+  var KEY = 'mbcpadilla_security_v1';
+  var S_OK = 'mbcpadilla_s_unlocked', S_LAST = 'mbcpadilla_s_last';
   var MAX_FAILS = 5, LOCKOUT_MS = 30000, ITER = 150000;
 
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }

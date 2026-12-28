@@ -3,10 +3,10 @@
    The menu is data, not code. It starts from menu-default.js and, once edited in the app,
    is kept on the device under MENU_KEY. Recipes are kept under RECIPES_KEY. */
 (function () {
-  var MENU_KEY = 'marinabays_menu_v1';
-  var RECIPES_KEY = 'marinabays_recipes_v1';
-  var INV_KEY = 'marinabays_inventory_v1';
-  var AVAIL_KEY = 'marinabays_avail_v1';
+  var MENU_KEY = 'mbcpadilla_menu_v1';
+  var RECIPES_KEY = 'mbcpadilla_recipes_v1';
+  var INV_KEY = 'mbcpadilla_inventory_v1';
+  var AVAIL_KEY = 'mbcpadilla_avail_v1';
 
   function uid(p) { return (p || 'x') + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -17,7 +17,7 @@
   }
   /* Stale-tab merge (same idea as shift-lib): before a save, keep the entries another tab saved that this tab does not have.
      Entries deleted in this tab are marked with markGone(id) so the merge never brings them back. */
-  var GONE_KEY = 'marinabays_gone_v1', GONE_DAYS = 60, gone = {};
+  var GONE_KEY = 'mbcpadilla_gone_v1', GONE_DAYS = 60, gone = {};
   function stored(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
   // deletes are also kept in storage (id -> time), so a tab that was open before the delete cannot bring the entry back when it saves
   function goneStored() { var g = stored(GONE_KEY); return g && typeof g === 'object' && !Array.isArray(g) ? g : {}; }

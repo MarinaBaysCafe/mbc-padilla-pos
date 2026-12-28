@@ -4,7 +4,7 @@
   /* Ledger: every stock change is recorded with the stock level just before it (b), so each day reads
      Beg + Added - Used = End, and Beg is the previous day's End. Kinds: auto (cups/lids taken out at shift close),
      used (manual use or loss), add (restock), init (first count, changes nothing). */
-  var KEY = 'marinabays_invlog_v2';
+  var KEY = 'mbcpadilla_invlog_v2';
   function D() { return window.MBData; }
   function load() { try { var v = JSON.parse(localStorage.getItem(KEY)); if (v && v.days) return v; } catch (e) {} return { days: {} }; }
   var log = load();

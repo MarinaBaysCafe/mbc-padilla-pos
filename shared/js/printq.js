@@ -7,7 +7,7 @@
      is marked REPRINT, never as an original.
    - Counter drawer pulses are not repeated by a retry. Nothing here touches the cloud. */
 (function () {
-  var KEY = 'marinabays_printq_v1', MAXTRIES = 3, DELAYS = [15000, 60000, 300000], busy = {}, AUTO = false;
+  var KEY = 'mbcpadilla_printq_v1', MAXTRIES = 3, DELAYS = [15000, 60000, 300000], busy = {}, AUTO = false;
   /* What MBPrinter.print answers: '' = nothing printed because it was cancelled or no printer is set up, 'Sent to <printer>' = it WORKED, 'Could not print: ...' = it failed.
      Only the last one is a failure. (An earlier version of this file counted every answer as a failure, so good prints were queued and printed again.) */
   function isFailure(m) { return /^could not print/i.test(String(m == null ? '' : m)); }

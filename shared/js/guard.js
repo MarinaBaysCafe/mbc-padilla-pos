@@ -5,7 +5,7 @@
    Delete, correct, mark corrected and manual discount ask for the manager PIN when one is set (Security app). With no manager PIN they use the lock PIN.
    The log records the cashier of the open shift and the POS name, and marks the lines that a manager PIN approved. */
 (function () {
-  var KEY = 'marinabays_audit_v1', MAX = 1000, fails = 0, lockUntil = 0;
+  var KEY = 'mbcpadilla_audit_v1', MAX = 1000, fails = 0, lockUntil = 0;
   function load() { try { var v = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(v)) return v; } catch (e) {} return []; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   var lastMgrAt = 0;      // when a manager PIN was last accepted, so the next log line says so
@@ -30,6 +30,11 @@
 
   function ask(o) {
     return new Promise(function (resolve) {
+      var t = String((o && o.title) || ''), C = window.MBCloud;
+      // a manager phone does not upload sales, so a change to an order made there would never reach the cashier phone
+      if (C && C.mode && C.mode() === 'manager' && C.status().user && /corrected|^correct |^refund|(delete|restore)\b.*\b(order|shift)/i.test(t)) {
+        alert('Do this on the cashier phone. This phone does not upload sales.'); resolve({ ok: false, reason: '' }); return;
+      }
       var sec = window.MBSecurity, mgr = !!(sec && sec.hasManager && sec.hasManager() && needsManager(o));
       if (!sec || (!mgr && !sec.enabled())) { resolve({ ok: true, reason: '', noPin: true }); return; }
       var d = document.createElement('div');

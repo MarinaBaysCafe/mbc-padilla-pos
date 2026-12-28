@@ -3,7 +3,7 @@
    Kitchen tickets: the food of each order, for the kitchen screen (apps/kitchen/).
 
    The POS calls send() after an order is saved. Only food goes to the kitchen screen (drinks, pastries and anything not in a Food section are left out; see isFood in shift-lib.js). The printed kitchen copy is different: it is the full receipt, same as the bar copy.
-   receipt). An order with no food sends nothing. The tickets live in one synced list (marinabays_kitchen_v1, sync_kitchen), one
+   receipt). An order with no food sends nothing. The tickets live in one synced list (mbcpadilla_kitchen_v1, sync_kitchen), one
    record per ticket, so the kitchen screen gets them through cloud.js like any other list.
 
    A ticket follows the order through its changes:
@@ -15,7 +15,7 @@
    Limits: a ticket changed on two phones at the same moment keeps the version saved last (like the other lists).
    Done tickets are kept for a while so Recall works; the oldest are dropped. */
 (function () {
-  var KEY = 'marinabays_kitchen_v1', DONE_KEEP = 30, RECALL_N = 5;
+  var KEY = 'mbcpadilla_kitchen_v1', DONE_KEEP = 30, RECALL_N = 5;
   var LATE_MS = 60 * 60000, WAIT_MS = 30000;
 
   function load() {

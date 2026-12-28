@@ -7,12 +7,12 @@
       active orders, so its stock comes back by itself; a restore puts it back; a corrected order still counts (the drink was made) unless
       "Return to stock" was ticked (order.ret). Later recipe changes never change an old order.
    2. Movements: stock in, waste, adjustment, transfer, count. Added with add() and never changed or removed. There is no edit, delete or
-      clear. A mistake is fixed by adding an adjustment. Kept in marinabays_stockmv_v1 as { days: { 'YYYY-MM-DD': [event, ...] } }.
+      clear. A mistake is fixed by adding an adjustment. Kept in mbcpadilla_stockmv_v1 as { days: { 'YYYY-MM-DD': [event, ...] } }.
    Level of an item = the last count + movements after it - sales use after it. A count sets the level to what was counted and records
    the variance (counted minus expected). Stock items are the items on the Bar, Kitchen and Stockroom lists, key = sheet + '|' + name.
    Selling is never blocked: a negative level or a missing recipe only shows a warning. */
 (function () {
-  var MV_KEY = 'marinabays_stockmv_v1', CFG_KEY = 'marinabays_config_v1', DEV_KEY = 'marinabays_stockdev_v1';
+  var MV_KEY = 'mbcpadilla_stockmv_v1', CFG_KEY = 'mbcpadilla_config_v1', DEV_KEY = 'mbcpadilla_stockdev_v1';
   var SHEET_NAMES = { bar: 'Bar', kitchen: 'Kitchen', stock: 'Stockroom' };
   var WASTE_WHY = ['Spoiled', 'Expired', 'Spilled', 'Dropped', 'Staff meal', 'Remake', 'Other'];
   var ADJ_WHY = ['Count correction', 'Damaged', 'Lost', 'Found', 'Other'];

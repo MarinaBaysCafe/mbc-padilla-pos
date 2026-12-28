@@ -5,7 +5,7 @@
    "Restore" on the Data page. Everything here is best effort, so if IndexedDB is missing the app works as before. */
 (function () {
   'use strict';
-  var DB_NAME = 'mbc_vault', DB_VER = 1, db = null, opening = null, seen = {}, pinned = {}, timer = null, pending = null;
+  var DB_NAME = 'mbcpadilla_vault', DB_VER = 1, db = null, opening = null, seen = {}, pinned = {}, timer = null, pending = null;
   var state = { ok: null, error: '', lastSync: 0 };
 
   function idb() { try { return window.indexedDB || null; } catch (e) { return null; } }

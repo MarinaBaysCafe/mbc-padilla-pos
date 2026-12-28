@@ -17,7 +17,7 @@
    which lists the page holds in memory, so the page is reloaded when those change). */
 (function () {
   var cfg = window.MB_FIREBASE_CONFIG || null;
-  var META_KEY = 'marinabays_sync_v2', OLD_META_KEY = 'marinabays_sync_v1', ON_KEY = 'marinabays_cloud_on';
+  var META_KEY = 'mbcpadilla_sync_v2', OLD_META_KEY = 'mbcpadilla_sync_v1', ON_KEY = 'mbcpadilla_cloud_on';
   var FB_BASE = 'https://www.gstatic.com/firebasejs/10.14.1/';
   var LS = window.localStorage;
   var origSet = Storage.prototype.setItem, origGet = Storage.prototype.getItem;
@@ -128,7 +128,7 @@
   }
   var DS = {
     menu: {
-      key: 'marinabays_menu_v1', coll: 'sync_menu',
+      key: 'mbcpadilla_menu_v1', coll: 'sync_menu',
       to: function (o) {
         var m = {};
         (o.categories || []).forEach(function (c) { m['cat:' + c.id] = S(c); });
@@ -147,7 +147,7 @@
       }
     },
     inventory: {
-      key: 'marinabays_inventory_v1', coll: 'sync_inventory',
+      key: 'mbcpadilla_inventory_v1', coll: 'sync_inventory',
       to: function (o) {
         var m = {};
         (o.items || []).forEach(function (i) { m['item:' + i.id] = S(i); });
@@ -160,7 +160,7 @@
       }
     },
     recipes: {
-      key: 'marinabays_recipes_v1', coll: 'sync_recipes',
+      key: 'mbcpadilla_recipes_v1', coll: 'sync_recipes',
       to: function (o) { var m = {}; (o.recipes || []).forEach(function (r) { m['rec:' + r.id] = S(r); }); return m; },
       from: function (m) {
         var list = []; var c = collect(m, 'rec:');
@@ -170,7 +170,7 @@
       }
     },
     counter: {
-      key: 'marinabays_money_v1', coll: 'sync_counter',
+      key: 'mbcpadilla_money_v1', coll: 'sync_counter',
       to: function (o) {
         var m = {};
         Object.keys(o).forEach(function (d) {
@@ -184,7 +184,7 @@
       from: function (m) { return collect(m, 'day:'); }
     },
     sales: {
-      key: 'marinabays_sales_v1', coll: 'sync_sales',
+      key: 'mbcpadilla_sales_v1', coll: 'sync_sales',
       fp: true,          // merged by version (pickRecText), but no second full copy is kept: the rule needs only the two copies
       merge: function (id, b, l, c) { return pickRecText(l, c); },
       to: function (o) { var m = {}; (o.sales || []).forEach(function (s) { if (s && typeof s === 'object' && typeof s.id === 'string' && s.id) m['sale:' + s.id] = S(s); }); return m; },
@@ -196,7 +196,7 @@
       }
     },
     shifts: {
-      key: 'marinabays_shifts_v1', coll: 'sync_shifts',
+      key: 'mbcpadilla_shifts_v1', coll: 'sync_shifts',
       fp: true,
       merge: function (id, b, l, c) { return String(id).indexOf('hist:') === 0 ? pickRecText(l, c) : null; },
       to: function (o) {
@@ -214,12 +214,12 @@
       }
     },
     config: {
-      key: 'marinabays_config_v1', coll: 'sync_config',
+      key: 'mbcpadilla_config_v1', coll: 'sync_config',
       to: function (o) { return { cfg: S(o) }; },
       from: function (m) { try { return m.cfg ? JSON.parse(m.cfg) : {}; } catch (e) { return {}; } }
     },
     invlog: {
-      key: 'marinabays_invlog_v2', coll: 'sync_invlog',
+      key: 'mbcpadilla_invlog_v2', coll: 'sync_invlog',
       to: function (o) {
         var m = {};
         Object.keys(o.days || {}).forEach(function (d) {
@@ -238,7 +238,7 @@
       }
     },
     dailyinv: {
-      key: 'marinabays_dailyinv_v1', coll: 'sync_dailyinv',
+      key: 'mbcpadilla_dailyinv_v1', coll: 'sync_dailyinv',
       to: function (o) {
         var m = {};
         Object.keys(o.days || {}).forEach(function (d) {
@@ -262,14 +262,14 @@
     // Items marked out of stock. Its own list because cashiers may write it and may not write the menu (see firestore.rules).
     // One record per item, { o: 1|0, t: time }. The newest record wins.
     avail: {
-      key: 'marinabays_avail_v1', coll: 'sync_avail',
+      key: 'mbcpadilla_avail_v1', coll: 'sync_avail',
       to: function (o) { var m = {}; Object.keys(o || {}).forEach(function (id) { if (o[id] && typeof o[id] === 'object') m['i:' + id] = S(o[id]); }); return m; },
       from: function (m) { return collect(m, 'i:'); }
     },
     // Kitchen tickets (the food of each order, for the kitchen screen). One record per ticket, so a ticket changed on one phone
     // does not overwrite the others. The newest save wins for a ticket that two phones change at the same time.
     kitchen: {
-      key: 'marinabays_kitchen_v1', coll: 'sync_kitchen',
+      key: 'mbcpadilla_kitchen_v1', coll: 'sync_kitchen',
       to: function (o) { var m = {}; (o.tickets || []).forEach(function (t) { if (t && t.id) m['tk:' + t.id] = S(t); }); return m; },
       from: function (m) { var list = Object.values(collect(m, 'tk:')); list.sort(function (a, b) { return (a.t || 0) - (b.t || 0); }); return { tickets: list }; }
     },
@@ -277,7 +277,7 @@
        One record per day and per phone, mv:<date>|<phone id>, written only when that phone adds an event. Sale use is NOT here:
        it rides on each order (order.inv), so selling costs no extra cloud writes. */
     stockmv: {
-      key: 'marinabays_stockmv_v1', coll: 'sync_stockmv',
+      key: 'mbcpadilla_stockmv_v1', coll: 'sync_stockmv',
       to: function (o) {
         var m = {};
         Object.keys((o && o.days) || {}).forEach(function (d) {
@@ -299,7 +299,7 @@
       }
     },
     expenses: {
-      key: 'marinabays_expenses_v1', coll: 'sync_expenses',
+      key: 'mbcpadilla_expenses_v1', coll: 'sync_expenses',
       to: function (o) {
         var m = {};
         Object.keys(o.days || {}).forEach(function (d) { if ((o.days[d] || []).length) m['day:' + d] = S(o.days[d]); });
@@ -324,8 +324,8 @@
   /* Orders and shift reports can live in IndexedDB (Phase 4, orderdb.js). Then they are read and written through shift-lib.js, which holds them in memory.
      A page that does not have them loaded (no shift-lib, or still opening) must not touch these two lists at all: it would look like "no orders here" and every order would
      be treated as deleted. So such a list is skipped (not read, not uploaded) until it is ready. */
-  var STORE_KEYS = { 'marinabays_sales_v1': 1, 'marinabays_shifts_v1': 1 };
-  function idbFlag() { try { var f = JSON.parse(origGet.call(LS, 'marinabays_orderstore_v1')); return !!f && f.mode === 'idb'; } catch (e) { return false; } }      // read straight from the flag, so a page without orderdb.js is still careful
+  var STORE_KEYS = { 'mbcpadilla_sales_v1': 1, 'mbcpadilla_shifts_v1': 1 };
+  function idbFlag() { try { var f = JSON.parse(origGet.call(LS, 'mbcpadilla_orderstore_v1')); return !!f && f.mode === 'idb'; } catch (e) { return false; } }      // read straight from the flag, so a page without orderdb.js is still careful
   function viaStore(n) { return !!STORE_KEYS[DS[n].key] && idbFlag(); }
   function storeReady() { return !!window.MBShift && !!window.MBShift.isReady && window.MBShift.isReady(); }
   function unavailable(n) { return viaStore(n) && !storeReady(); }
@@ -382,12 +382,54 @@
     return out;
   }
   // how many records wait to upload, per list. Pass a list of names to look at only those (the full check reads every list)
-  function pendingCounts(only) { var o = {}; (Array.isArray(only) ? only.filter(function (n) { return NAMES.indexOf(n) > -1; }) : NAMES).forEach(function (n) { o[n] = dm(n).init ? diff(n).length : 0; }); return o; }
+  function pendingCounts(only) { var o = {}; (Array.isArray(only) ? only.filter(function (n) { return NAMES.indexOf(n) > -1; }) : NAMES).forEach(function (n) { o[n] = dm(n).init && canPush(n) ? diff(n).length : 0; }); return o; }
+
+  /* ---------- which way each list travels on this phone ----------
+     cashier: uploads the selling work, downloads only what the manager sets. manager or owner: downloads everything, uploads settings.
+     both: a manager or owner phone that also sells (ticked on the Sync page), or a phone whose role is not known. */
+  var SELLS_KEY = 'mbcpadilla_phone_sells';
+  var CASHIER_UP = ['sales', 'shifts', 'counter', 'expenses', 'dailyinv', 'invlog', 'inventory', 'avail', 'kitchen', 'stockmv'];
+  var CASHIER_DOWN = ['menu', 'config', 'recipes', 'avail', 'kitchen', 'dailyinv', 'stockmv'];
+  var MANAGER_UP = ['menu', 'config', 'recipes', 'avail', 'dailyinv', 'stockmv', 'expenses', 'inventory'];
+  var SETTINGS = ['menu', 'config', 'recipes', 'avail'];
+  function mode() {
+    var r = window.MBRole && window.MBRole.role ? window.MBRole.role() : '';
+    if (r === 'cashier' || r === 'none') return 'cashier';
+    if (r === 'manager' || r === 'owner') { try { if (origGet.call(LS, SELLS_KEY) === '1') return 'both'; } catch (e) {} return 'manager'; }
+    return 'both';
+  }
+  function canPush(n) { var m = mode(); return m === 'both' || (m === 'cashier' ? CASHIER_UP : MANAGER_UP).indexOf(n) > -1; }
+  function canPull(n) { return mode() !== 'cashier' || CASHIER_DOWN.indexOf(n) > -1; }
+
+  /* A list this phone uploads but never downloads needs no first read. Shifts are the exception: a new phone reads two small
+     records (next shift number, open shift) so it never reuses a shift number and writes over an old report. */
+  var seeding = null;
+  function seed() {
+    var waits = [];
+    NAMES.forEach(function (n) {
+      if (canPull(n) || !canPush(n) || dm(n).init || unavailable(n)) return;
+      if (n !== 'shifts') { dm(n).init = true; return; }
+      if (!backend.getOne) { waits.push(readOnce(n)); return; }
+      if (!seeding) seeding = Promise.all(['meta', 'cur'].map(function (id) { return backend.getOne(DS.shifts.coll, id); })).then(function (docs) {
+        countReads(2);
+        var have = localMap('shifts') || {}, take = docs.filter(function (r) { return r && !r.d && !(r.id === 'cur' && have.cur && have.cur !== 'null'); });
+        if (take.length && !applyRecs('shifts', take)) return;
+        dm('shifts').init = true; saveMeta(); seeding = null;
+        if (take.length && uses.shifts) reloadSoon();
+        push('shifts');
+      }).catch(function (e) { seeding = null; setStatus('error', friendly(e)); });
+      waits.push(seeding);
+    });
+    saveMeta();
+    return Promise.all(waits);
+  }
 
   /* ---------- status ---------- */
   var st = { state: cfg ? 'idle' : 'off', msg: '', last: meta.last || 0, user: null };
   var listeners = [];
+  var dead = {}, retry = {};      // live downloads that failed: how many times, and the waiting retry timer
   function setStatus(state, msg) {
+    if (state === 'synced' && Object.keys(dead).length) return;      // do not say synced while a list is not being received
     st.state = state; st.msg = msg || ''; st.last = meta.last || 0;
     listeners.slice().forEach(function (f) { try { f(getStatus()); } catch (e) {} });
   }
@@ -479,6 +521,12 @@
         }
         return res;
       },
+      getOne: async function (coll, id) {
+        var F = FB.fs, sn = await F.getDocFromServer(F.doc(FB.db, coll, id));
+        if (!sn.exists()) return null;
+        var x = sn.data();
+        return { id: id, v: x.v || '', d: x.d ? 1 : 0, s: x.s && x.s.toMillis ? x.s.toMillis() : 0 };
+      },
       // read a list ONE time and stop (no listener stays open). Same query as listen(), same shape of answer.
       read: async function (coll, sinceMs) {
         var F = FB.fs;
@@ -517,45 +565,45 @@
   function pacificDay(t) { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date(t || Date.now())); } catch (e) { return new Date(t || Date.now()).toISOString().slice(0, 10); } }
   function nextReset() { var t = Date.now() + 60000, d = pacificDay(); while (pacificDay(t) === d && t < Date.now() + 26 * 3600000) t += 60000; return t; }
   var pausedUntil = 0;
-  try { pausedUntil = +origGet.call(LS, 'marinabays_cloud_pause') || 0; } catch (e) {}
+  try { pausedUntil = +origGet.call(LS, 'mbcpadilla_cloud_pause') || 0; } catch (e) {}
   function isQuotaErr(e) { return /resource-exhausted|quota/i.test(String((e && (e.code || e.message)) || e || '')); }
   function paused() { return pausedUntil > Date.now(); }
   function pauseForQuota() {
     pausedUntil = nextReset();
-    try { origSet.call(LS, 'marinabays_cloud_pause', String(pausedUntil)); } catch (e) {}
+    try { origSet.call(LS, 'mbcpadilla_cloud_pause', String(pausedUntil)); } catch (e) {}
     end();
     setStatus('error', 'The free cloud limit for today is used up. Orders keep saving on this phone and will upload after the daily reset (about 4 PM). To avoid this, switch the Firebase project to the Blaze plan with a small budget alert.');
     setTimeout(function () { if (user && !paused()) begin(); }, Math.max(1000, pausedUntil - Date.now() + 5000));
   }
   var readsDay = pacificDay(), readsToday = 0;
-  try { var rr = JSON.parse(origGet.call(LS, 'marinabays_cloud_reads') || 'null'); if (rr && rr.d === readsDay) readsToday = rr.n || 0; } catch (e) {}
+  try { var rr = JSON.parse(origGet.call(LS, 'mbcpadilla_cloud_reads') || 'null'); if (rr && rr.d === readsDay) readsToday = rr.n || 0; } catch (e) {}
   function countReads(k) {
     var day = pacificDay(); if (day !== readsDay) { readsDay = day; readsToday = 0; }
     readsToday += k;
-    try { origSet.call(LS, 'marinabays_cloud_reads', JSON.stringify({ d: readsDay, n: readsToday })); } catch (e) {}
+    try { origSet.call(LS, 'mbcpadilla_cloud_reads', JSON.stringify({ d: readsDay, n: readsToday })); } catch (e) {}
   }
   function lowData() { return readsToday > READ_SOFT; }
   // writes counted the same way (only counts, never reads or writes the cloud). The free plan allows 20,000 writes a day for all phones together.
   var writesToday = 0;
-  try { var ww = JSON.parse(origGet.call(LS, 'marinabays_cloud_writes') || 'null'); if (ww && ww.d === readsDay) writesToday = ww.n || 0; } catch (e) {}
+  try { var ww = JSON.parse(origGet.call(LS, 'mbcpadilla_cloud_writes') || 'null'); if (ww && ww.d === readsDay) writesToday = ww.n || 0; } catch (e) {}
   function countWrites(k) {
     var day = pacificDay(); if (day !== readsDay) { readsDay = day; readsToday = 0; }
     if (!writesDay || writesDay !== day) { writesDay = day; writesToday = 0; }
     writesToday += k;
-    try { origSet.call(LS, 'marinabays_cloud_writes', JSON.stringify({ d: writesDay, n: writesToday })); } catch (e) {}
+    try { origSet.call(LS, 'mbcpadilla_cloud_writes', JSON.stringify({ d: writesDay, n: writesToday })); } catch (e) {}
   }
   var writesDay = readsDay;
 
   /* ---------- reading from the cloud ---------- */
   var user = null, started = false, unsubs = [], applying = false, pend = {}, liveNames = [];   // liveNames: the lists this page has a live listener on
-  var interacted = false, loadedAt = Date.now();
+  var interacted = false, loadedAt = Date.now(), live = !!(me && me.getAttribute('data-live') != null);
   ['pointerdown', 'keydown', 'touchstart'].forEach(function (t) { window.addEventListener(t, function () { interacted = true; }, { capture: true, passive: true }); });
 
   /* Is this phone's clock right? Costs nothing: it only looks at the server time the cloud puts on each record it already sends.
      1. A record with a server time LATER than this phone's clock proves the phone is behind.
      2. A record this phone wrote a moment ago comes back with the server time of that write: the difference is how far ahead (or behind) the phone is.
      A warning only, a sale is never blocked. Measures older than a day are not used. */
-  var recentW = {}, CLK_KEY = 'marinabays_clock_v1', clk = { drift: 0, at: 0, how: '' };
+  var recentW = {}, CLK_KEY = 'mbcpadilla_clock_v1', clk = { drift: 0, at: 0, how: '' };
   try { var cs = JSON.parse(origGet.call(LS, CLK_KEY) || 'null'); if (cs && isFinite(cs.drift) && isFinite(cs.at)) clk = cs; } catch (e) {}
   function markWritten(ids) { var now = Date.now(); (ids || []).forEach(function (id) { recentW[id && id.id ? id.id : id] = now; }); var k = Object.keys(recentW); if (k.length > 800) k.slice(0, 400).forEach(function (x) { delete recentW[x]; }); }
   function setClock(drift, how) {
@@ -578,10 +626,18 @@
   }
   function updateSince(n, docs) { var d = dm(n); noteClock(docs); docs.forEach(function (r) { if (r.s && r.s > d.since) d.since = r.s; }); }
 
+  // Changes waiting behind the Refresh bar are not saved on this phone yet. Keep the download cursor at the oldest one, so they are
+  // downloaded again if the page is closed without tapping Refresh.
+  function holdCursor(n) {
+    var d = dm(n), p = pend[n] || {};
+    Object.keys(p).forEach(function (id) { if (p[id].s && p[id].s < d.since) d.since = p[id].s; });
+  }
+
   function classify(n, r, lm) {
     var d = dm(n), sh = d.rec[r.id];
     if (sh && sh.h === H(r.v || '') && !!sh.d === !!r.d) return 'same';
     var lv = lm[r.id];
+    if (!canPush(n)) return (r.d ? lv === undefined : lv === r.v) ? 'adopt' : 'fresh';      // this phone never uploads this list, so the cloud wins
     if (r.d ? lv === undefined : lv === r.v) return 'adopt';
     // Did this phone change the record since it last synced? A merged list keeps the text it synced (sh.v). The other lists keep only a
     // fingerprint (sh.h), so compare that. Without this, a phone that never touched a record counted as having changed it, ignored what
@@ -612,9 +668,9 @@
   }
   function reloadSoon() {
     try {
-      var last = +sessionStorage.getItem('mb_cloud_reload') || 0;
+      var last = +sessionStorage.getItem('mbcpadilla_s_cloud_reload') || 0;
       if (Date.now() - last < 10000) return false;
-      sessionStorage.setItem('mb_cloud_reload', String(Date.now()));
+      sessionStorage.setItem('mbcpadilla_s_cloud_reload', String(Date.now()));
     } catch (e) {}
     setTimeout(function () { window.location.reload(); }, 300);
     return true;
@@ -649,15 +705,18 @@
         var base = pm && pm.merge ? pm.base : (sh && !sh.d ? sh.v : undefined);
         var mv = r.d ? null : mergeRec(n, r.id, base, lm[r.id], r.v);
         d.rec[r.id] = mk(n, r.d ? '' : r.v, r.d);
-        if (mv != null && mv !== lm[r.id]) fresh.push({ id: r.id, v: r.v, d: 0, merge: true, base: base, mv: mv });
+        if (mv != null && mv !== lm[r.id]) fresh.push({ id: r.id, v: r.v, s: r.s, d: 0, merge: true, base: base, mv: mv });
       }
     });
-    updateSince(n, docs); saveMeta();
+    updateSince(n, docs); holdCursor(n); saveMeta();
     if (!fresh.length) return;
     if (!uses[n]) { applyRecs(n, fresh.map(toApply)); return; }       // this page does not hold that list in memory
+    // view only pages (data-live) refresh by themselves
+    if (live && reloadSoon()) { applyRecs(n, fresh.map(toApply)); return; }
     if (!interacted && Date.now() - loadedAt < 8000 && reloadSoon()) { applyRecs(n, fresh.map(toApply)); return; }
     var p = pend[n] || (pend[n] = {});
     fresh.forEach(function (r) { p[r.id] = r; });
+    holdCursor(n); saveMeta();
     banner();
   }
 
@@ -670,7 +729,7 @@
   function backoffDelay(k) { var base = Math.min(300000, 5000 * Math.pow(2, Math.max(0, k - 1))); return Math.round(base * (0.8 + Math.random() * 0.4)); }
   function isOffline() { try { return typeof navigator !== 'undefined' && navigator.onLine === false; } catch (e) { return false; } }
   async function push(n) {
-    if (!user || !backend || pushing[n] || paused() || unavailable(n) || isOffline()) return;
+    if (!user || !backend || !canPush(n) || pushing[n] || paused() || unavailable(n) || isOffline()) return;
     if (bo[n] && bo[n].until > Date.now()) return;
     var d = dm(n); if (!d.init) return;
     var ch = diff(n); if (!ch.length) return;
@@ -697,7 +756,7 @@
       var b = bo[n] || (bo[n] = { k: 0, until: 0 }); b.k++; b.until = Date.now() + backoffDelay(b.k);
       setStatus(/offline|unavailable|network|Failed to fetch/i.test(String((e && (e.code || e.message)) || e)) ? 'offline' : 'error', friendly(e)); }
     pushing[n] = false;
-    if (diff(n).length && !paused()) schedule(n, bo[n] ? Math.max(1200, bo[n].until - Date.now()) : 1200);   // changes made while sending, or a try after the wait
+    if (canPush(n) && diff(n).length && !paused()) schedule(n, bo[n] ? Math.max(1200, bo[n].until - Date.now()) : 1200);   // changes made while sending, or a try after the wait
   }
   function flush() { NAMES.forEach(function (n) { push(n); }); }
 
@@ -716,26 +775,41 @@
     if (paused()) { setStatus('error', 'The free cloud limit for today is used up. Orders keep saving on this phone and will upload after the daily reset.'); return; }
     setStatus('syncing');
     var watched = 0, once = [];
+    seed();
     NAMES.forEach(function (n) {
-      if (unavailable(n)) return;                                     // orders not loaded on this page: leave that list alone
+      if (unavailable(n) || !canPull(n)) return;                      // orders not loaded here, or a list this phone only uploads
       var d = dm(n), shown = !listenOnly || !!listenOnly[n];
       if (d.init && !shown) return;                                   // already read once, and this page does not show it
       if (d.init && lowData() && !(listenOnly && listenOnly[n] && (n === 'kitchen' || n === 'avail'))) return;   // over this phone's daily read budget
       if (!d.init && d.retryAt && d.retryAt > Date.now()) return;     // a failed download waits before trying again
       if (!d.init && !shown) { once.push(n); return; }                // never read, and this page does not show it: read it one time, no listener
-      countReads(2);                                                  // starting a listener costs about 2 reads even with no news
       watched++; liveNames.push(n);
-      unsubs.push(backend.listen(DS[n].coll, d.init ? d.since : 0, function (docs, fromCache) {
-        if (!fromCache) countReads(docs.length);
-        if (!dm(n).init) { if (fromCache) return; initial(n, docs); }
-        else { if (fromCache && !docs.length) return; incremental(n, docs); }
-        if (st.state !== 'error') setStatus('synced');
-      }, function (err) { if (isQuotaErr(err)) { pauseForQuota(); return; } setStatus('error', friendly(err)); }));
+      watch(n);
     });
     once.forEach(function (n) { readOnce(n); });
     if (!watched && !once.length) setStatus('synced');                // nothing to watch here: uploads still work, so do not stay on "Syncing"
   }
-  function end() { unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; liveNames = []; }
+  // one live download. If it fails it is started again after a wait (5 s, 10 s ... 5 minutes), or at once when the phone is back online or the app is reopened
+  function watch(n) {
+    var d = dm(n);
+    countReads(2);                                                    // starting a listener costs about 2 reads even with no news
+    unsubs.push(backend.listen(DS[n].coll, d.init ? d.since : 0, function (docs, fromCache) {
+      if (!fromCache) countReads(docs.length);
+      var back = !fromCache && !!dead[n]; if (back) delete dead[n];
+      if (!dm(n).init) { if (fromCache) return; initial(n, docs); }
+      else if (!fromCache || docs.length) incremental(n, docs);
+      if (back || st.state !== 'error') setStatus('synced');
+    }, function (err) {
+      if (isQuotaErr(err)) { pauseForQuota(); return; }
+      setStatus('error', friendly(err));
+      if (/permission-denied/i.test(String((err && (err.code || err.message)) || err))) return;   // trying again cannot fix this
+      dead[n] = (dead[n] || 0) + 1;
+      clearTimeout(retry[n]);
+      retry[n] = setTimeout(function () { delete retry[n]; if (user && !paused()) watch(n); }, backoffDelay(dead[n]));
+    }));
+  }
+  function revive() { Object.keys(retry).forEach(function (n) { clearTimeout(retry[n]); delete retry[n]; if (user && !paused()) watch(n); }); }
+  function end() { Object.keys(retry).forEach(function (n) { clearTimeout(retry[n]); }); retry = {}; dead = {}; unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; liveNames = []; }
 
   // Read one list ONE time and stop. A list that was never read here gets the full first read (initial); a list already read gets only
   // what changed since the last cursor (incremental). Nothing stays open. If the phone is offline the answer is empty and from the cache,
@@ -777,8 +851,9 @@
     setStatus('syncing');
     NAMES.forEach(function (n) { if (!dm(n).init) delete dm(n).retryAt; });   // a person pressing the button may retry a failed first read
     bo = {};      // the person asked: forget the waiting times
-    NAMES.forEach(function (n) { if (dm(n).init && !unavailable(n) && keepIdList(n)) { diff(n); if (lastMissing[n] > 0) { dm(n).init = false; delete dm(n).retryAt; } } });      // orders missing on this phone: read that list in full again, once, to get them back
-    var res = await Promise.all(NAMES.filter(function (n) { return !unavailable(n); }).map(function (n) { return readOnce(n); }));
+    await seed();
+    NAMES.forEach(function (n) { if (mode() === 'both' && dm(n).init && !unavailable(n) && keepIdList(n)) { diff(n); if (lastMissing[n] > 0) { dm(n).init = false; delete dm(n).retryAt; } } });      // orders missing on this phone: read that list in full again, once, to get them back
+    var res = await Promise.all(NAMES.filter(function (n) { return !unavailable(n) && canPull(n); }).map(function (n) { return readOnce(n); }));
     var ok = res.filter(Boolean).length, failed = res.length - ok;
     flush();
     if (failed && st.state !== 'error') setStatus('offline', friendly({ code: 'unavailable' }));
@@ -792,7 +867,7 @@
   // role, or the saved role is older than 12 hours. A phone left open all day checks again from the 60 second timer below, at most every
   // 10 minutes while it keeps failing. A lookup that cannot finish (offline) changes nothing: the saved role stays.
   // This only decides what the screens show. The server still checks the staff list on every request (firestore.rules).
-  var ROLE_CHECK = 'marinabays_role_check', ROLE_MAX_AGE = 12 * 3600000, ROLE_RETRY = 10 * 60000, roleTriedAt = 0;
+  var ROLE_CHECK = 'mbcpadilla_role_check', ROLE_MAX_AGE = 12 * 3600000, ROLE_RETRY = 10 * 60000, roleTriedAt = 0;
   function markRoleCheck() { try { origSet.call(LS, ROLE_CHECK, '1'); } catch (e) {} }      // set at sign in, so the next lookup is not skipped (also across a redirect)
   function roleFresh(email) {
     var M = window.MBRole; if (!M || !M.role || !M.role()) return false;
@@ -803,15 +878,20 @@
     return true;
   }
   function findRole(email) {
-    if (!backend.getRole || !window.MBRole) return;
-    if (roleFresh(email)) return;
+    if (!backend.getRole || !window.MBRole) return Promise.resolve();
+    if (roleFresh(email)) return Promise.resolve();
     roleTriedAt = Date.now();
-    backend.getRole(email).then(function (r) {
+    return backend.getRole(email).then(function (r) {
       if (!r) return;                                                                         // could not tell (offline): keep the saved role, ask again later
+      var was = mode();
       window.MBRole.set(email, r);
       try { origSet.call(LS, ROLE_CHECK, '0'); } catch (e) {}
+      if (roleWaiting || mode() !== was) { roleWaiting = false; begin(); }
     }, function () {});
   }
+  // the role decides what is downloaded, so a new account waits for it before the first download
+  var roleWaiting = false;
+  function roleKnown(email) { var M = window.MBRole; return !backend.getRole || !M || !M.role || (!!M.role() && String(M.email ? M.email() : '') === String(email || '').toLowerCase()); }
 
   async function start() {
     if (!cfg) { setStatus('off', 'Firebase is not set up.'); return; }
@@ -821,7 +901,7 @@
       await backend.init(cfg);
       backend.onAuth(function (u) {
         user = u; st.user = u ? u.email : null;
-        if (u) { begin(); findRole(u.email); } else { end(); setStatus('signedout'); }
+        if (u) { roleWaiting = !roleKnown(u.email); if (!roleWaiting) begin(); else setStatus('syncing'); findRole(u.email); } else { end(); setStatus('signedout'); }
       });
     } catch (e) { started = false; setStatus('offline', friendly(e)); }
   }
@@ -851,7 +931,7 @@
 
   /* ---------- what this phone is costing (for the Sync page) ---------- */
   // reads counted today, the lists this page watches, when each list was last downloaded in full, and whether the phone's sync memory
-  // (marinabays_sync_v2) is really saved. A phone that has data but no saved memory forgets which lists it has read, so it downloads
+  // (mbcpadilla_sync_v2) is really saved. A phone that has data but no saved memory forgets which lists it has read, so it downloads
   // every list again on every page load. That is the most expensive thing a phone can do to the free reads.
   function usage() {
     var stored = null;
@@ -910,13 +990,23 @@
     syncNow: function () { if (!user) return Promise.resolve(); bo = {}; flush(); return Promise.resolve(); },      // the person asked: forget the waiting times
     // read every list ONE time (what changed since last time), then upload what waits. Resolves to { ok, failed } (lists read, lists not read)
     pullNow: pullNow,
-    // forget what was synced; the next sync treats the cloud as the source for records it has
-    resync: function () { end(); meta.ds = {}; saveMeta(); if (user) begin(); }
+    mode: mode, sends: canPush, gets: canPull,
+    setSells: function (on) { try { origSet.call(LS, SELLS_KEY, on ? '1' : '0'); } catch (e) {} if (user) begin(); },
+    // download the menu and settings again. Sales history is kept and only its changes are read
+    resync: function () { end(); SETTINGS.forEach(function (n) { delete meta.ds[n]; }); saveMeta(); return pullNow(); },
+    // for a new or wiped phone only: download every record of every list again (one read for each record)
+    restore: async function () {
+      if (!user || paused()) return { ok: 0, failed: NAMES.length };
+      end(); meta.ds = {}; saveMeta();
+      var res = await Promise.all(NAMES.filter(function (n) { return !unavailable(n); }).map(function (n) { return readOnce(n); }));
+      var ok = res.filter(Boolean).length; flush();
+      return { ok: ok, failed: res.length - ok };
+    }
   };
 
   /* ---------- automatic ---------- */
-  window.addEventListener('online', function () { bo = {}; if (cfg && origGet.call(LS, ON_KEY) === '1') { if (!started) start(); else flush(); } });
-  document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
+  window.addEventListener('online', function () { bo = {}; if (cfg && origGet.call(LS, ON_KEY) === '1') { if (!started) start(); else { revive(); flush(); } } });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { bo = {}; revive(); } flush(); });      // reopening the app sends and receives right away
   setInterval(function () { if (user) { flush(); if (Date.now() - roleTriedAt > ROLE_RETRY) findRole(user.email); } }, 60000);   // findRole does nothing while the saved role is recent
   if (cfg && origGet.call(LS, ON_KEY) === '1') start();
 })();

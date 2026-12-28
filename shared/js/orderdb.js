@@ -4,7 +4,7 @@
 
    How it keeps orders safe:
    - Orders and shift reports live in memory (shift-lib.js) so every screen works as before. This module saves them.
-   - Every save first writes the changed records to a small WRITE-AHEAD entry in localStorage (marinabays_wal_v1), then to IndexedDB in the background.
+   - Every save first writes the changed records to a small WRITE-AHEAD entry in localStorage (mbcpadilla_wal_v1), then to IndexedDB in the background.
      The entry is removed only after IndexedDB confirms. If the phone dies in between, the next start puts the entry back into IndexedDB.
      If the entry cannot be written, the save fails and the sale keeps its cart (nothing is lost, nothing half saved).
    - Other tabs of the same phone hear about a save through that same entry (a storage event).
@@ -12,7 +12,7 @@
      written while it fits) until a manager approves deleting it. A rollback writes the data back to the old keys.
    - If this phone is set to IndexedDB but cannot open it, saving is turned off (never a silent fall back to the older copy). */
 (function () {
-  var FLAG = 'marinabays_orderstore_v1', WAL = 'marinabays_wal_v1', DBN = 'mbc-orders', SALES_K = 'marinabays_sales_v1', SHIFTS_K = 'marinabays_shifts_v1';
+  var FLAG = 'mbcpadilla_orderstore_v1', WAL = 'mbcpadilla_wal_v1', DBN = 'mbcpadilla-orders', SALES_K = 'mbcpadilla_sales_v1', SHIFTS_K = 'mbcpadilla_shifts_v1';
   var dbP = null, pend = fresh(), inflight = fresh(), flushing = false, flushP = Promise.resolve(), lastError = null, retryT = null, gen = 0;
   function fresh() { return { sales: {}, hist: {}, badSales: null, badHist: null, meta: null, extra: null }; }
   function empty(p) { return !Object.keys(p.sales).length && !Object.keys(p.hist).length && p.badSales === null && p.badHist === null && p.meta === null && p.extra === null; }

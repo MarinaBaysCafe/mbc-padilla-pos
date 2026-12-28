@@ -5,14 +5,14 @@
    so an old copy of the app can never write over data in a newer format. Raise it only when the saved format changes in a way old code would damage.
    Also draws two small bars: "Update needed" and "TEST MODE". */
 (function () {
-  var V = { app: '1.4.1', cache: 70, schema: 2 }, newer = 0, storeMsg = '', updReady = false;
+  var V = { app: '1.7.5', cache: 82, schema: 2 }, newer = 0, storeMsg = '', updReady = false;
   V.label = V.app + ' (cache ' + V.cache + ')';
   V.seen = function (n) { n = Number(n) || 0; if (n > V.schema && n > newer) { newer = n; draw(); } };
   V.outdated = function () { return newer > V.schema; };
   // a new version was installed in the background: say so, and let the person reload when it suits them (never in the middle of a sale)
   V.updateReady = function () { updReady = true; draw(); };
   V.storeError = function (msg) { storeMsg = String(msg || ''); draw(); };
-  V.testMode = function () { try { return localStorage.getItem('marinabays_testmode_v1') === '1'; } catch (e) { return false; } };
+  V.testMode = function () { try { return localStorage.getItem('mbcpadilla_testmode_v1') === '1'; } catch (e) { return false; } };
   function bar(id, bg, text) {
     if (document.getElementById(id)) return;
     var d = document.createElement('div'); d.id = id; d.setAttribute('role', 'alert');

@@ -3,7 +3,7 @@
    Nothing is changed unless the person taps a choice. "Keep it" hides that problem on this device. */
 (function () {
   var S = window.MBShift, D = window.MBData;
-  var EXP_KEY = 'marinabays_expenses_v1', MONEY_KEY = 'marinabays_money_v1', OK_KEY = 'marinabays_checks_ok_v1';
+  var EXP_KEY = 'mbcpadilla_expenses_v1', MONEY_KEY = 'mbcpadilla_money_v1', OK_KEY = 'mbcpadilla_checks_ok_v1';
   var N = D.peso;
 
   function load(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); if (v) return v; } catch (e) {} return d; }
@@ -59,7 +59,7 @@
     var cnt = {}; sh.hist.forEach(function (r) { cnt[r.startCash] = (cnt[r.startCash] || 0) + 1; });
     var usual = null, best = 0; Object.keys(cnt).forEach(function (k) { if (cnt[k] > best) { best = cnt[k]; usual = +k; } });
     if (sh.hist.length >= 3 && best / sh.hist.length >= 0.6) sh.hist.forEach(function (r) {
-      if (r.startCash !== usual) add({ id: 'start-' + r.no, title: 'Shift ' + r.no + ' started with ' + N(r.startCash),
+      if (!r.startCounts && r.startCash !== usual) add({ id: 'start-' + r.no, title: 'Shift ' + r.no + ' started with ' + N(r.startCash),
         detail: 'Most shifts start with ' + N(usual) + '. A different amount changes the expected cash.',
         choices: [{ label: 'Change it to ' + N(usual), run: function () {
           var old = r.startCash; r.startCash = usual; r.expected = S.r2(r.expected + usual - old);
@@ -111,7 +111,7 @@
     /* 6. the money counter does not match the shift's cash */
     var money = load(MONEY_KEY, {});
     Object.keys(money).forEach(function (k) {
-      var c = S.countedCash(k), cl = sh.hist.filter(function (h) { return S.phDate(h.closedAt || h.openedAt) === k && h.actual != null; });
+      var c = S.countedCash(k), cl = sh.hist.filter(function (h) { return S.phDate(h.closedAt || h.openedAt) === k && h.actual != null && !h.endCounts; });
       if (c > 0 && cl.length === 1 && Math.abs(c - cl[0].actual) >= 1 && !(cur && S.phDate(cur.openedAt) === k)) {
         var h = cl[0];
         add({ id: 'count-' + k + '-' + h.no + '-' + c + '-' + h.actual, title: 'Money counter and Shift ' + h.no + ' disagree on ' + dayName(k),

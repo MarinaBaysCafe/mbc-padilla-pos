@@ -1,7 +1,7 @@
 /* Editable app settings: payment methods, discount presets, inventory units, auto-print, beeper and table numbers.
    Defaults match the old hard-coded behavior. Stored under CFG_KEY. */
 (function () {
-  var KEY = 'marinabays_config_v1';
+  var KEY = 'mbcpadilla_config_v1';
   function range(n) { var a = []; for (var i = 1; i <= n; i++) a.push(i); return a; }
   // whole numbers 1 to 999, no repeats, smallest first
   function cleanNums(a) {

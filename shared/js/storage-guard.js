@@ -2,7 +2,7 @@
    Storage guard. Browsers keep about 5 million characters per app. This measures how much is used, warns before it is full,
    and asks the browser not to clear the data when the phone is low on space. */
 (function () {
-  var LIMIT = 5000000, WARN_KEY = 'mb_store_warn';
+  var LIMIT = 5000000, WARN_KEY = 'mbcpadilla_s_store_warn';
 
   function usage() {
     var total = 0, rows = [], i, k, n;
@@ -19,7 +19,7 @@
      over the last 14 days. Returns null when there are too few orders to tell. It is an estimate: other lists grow too. */
   function forecast(now) {
     var raw = null, sales;
-    try { try { var fl = JSON.parse(localStorage.getItem('marinabays_orderstore_v1')); if (fl && fl.mode === 'idb') return null; } catch (e2) {} raw = localStorage.getItem('marinabays_sales_v1'); sales = JSON.parse(raw).sales; } catch (e) { return null; }      // orders in IndexedDB have no 5 MB limit to forecast
+    try { try { var fl = JSON.parse(localStorage.getItem('mbcpadilla_orderstore_v1')); if (fl && fl.mode === 'idb') return null; } catch (e2) {} raw = localStorage.getItem('mbcpadilla_sales_v1'); sales = JSON.parse(raw).sales; } catch (e) { return null; }      // orders in IndexedDB have no 5 MB limit to forecast
     if (!Array.isArray(sales) || sales.length < 20) return null;
     now = now || Date.now();
     var from = now - 14 * 86400000, recent = sales.filter(function (s) { return s && s.t >= from; }), first = now;
@@ -48,7 +48,7 @@
   // one short message when the storage is getting full: once a day from 70%, once per visit from 90%
   function warn() {
     var u = usage(); if (u.pct < 70) return false;
-    var dt = new Date(), day = dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2) + '-' + ('0' + dt.getDate()).slice(-2), seen = '', sess = '';
+    var day = new Date().toISOString().slice(0, 10), seen = '', sess = '';
     try { seen = localStorage.getItem(WARN_KEY) || ''; sess = sessionStorage.getItem(WARN_KEY) || ''; } catch (e) {}
     var high = u.pct >= 90;
     if (high ? sess : (seen === day || sess)) return false;

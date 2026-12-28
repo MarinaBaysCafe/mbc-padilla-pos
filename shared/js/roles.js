@@ -12,7 +12,7 @@
      <div data-mgr>...</div>                                                 hidden on limited phones
      MBRole.limited()                                                        for page scripts */
 (function () {
-  var KEY = 'marinabays_role_v1', UNLOCK = 'mb_mgr_unlock', UNLOCK_MS = 10 * 60000;
+  var KEY = 'mbcpadilla_role_v1', UNLOCK = 'mbcpadilla_s_mgr_unlock', UNLOCK_MS = 10 * 60000;
   var root = document.documentElement, script = document.currentScript;
   var managerOnly = !!(script && script.hasAttribute('data-manager-only'));
   var listeners = [];

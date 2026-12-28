@@ -16,8 +16,8 @@
    it reads the stored data fresh every time, and the inventory page merges these writes with its own (apps/inventory/js/core/store.js).
    Keep KEY equal to STORAGE_KEY in apps/inventory/js/config.js. */
 (function () {
-  var KEY = 'marinabays_dailyinv_v1', LEGACY_KEY = 'cafe_inventory_v1';
-  var SALES_KEY = 'marinabays_sales_v1', SHIFTS_KEY = 'marinabays_shifts_v1';
+  var KEY = 'mbcpadilla_dailyinv_v1', LEGACY_KEY = 'cafe_inventory_v1';
+  var SALES_KEY = 'mbcpadilla_sales_v1', SHIFTS_KEY = 'mbcpadilla_shifts_v1';
   var SHEET = 'bar', SHEETS = ['bar', 'kitchen', 'stock'];
   // names the POS produces (shift-lib cupName / lidName) that are on the default Bar list
   var CANON = ['12oz dabba', '16oz dabba', '22oz dabba', '12oz double wall', 'Dome lids', 'Flat lids', 'Black lids'];
@@ -74,7 +74,7 @@
   /* where the orders are: localStorage, or (Phase 4) the order storage in IndexedDB. When they live in IndexedDB and are not loaded on this page, return null:
      "no orders" would otherwise reset the cups and lids to zero. */
   function orderSource() {
-    var on = false; try { var fl = JSON.parse(localStorage.getItem('marinabays_orderstore_v1')); on = !!fl && fl.mode === 'idb'; } catch (e) {}
+    var on = false; try { var fl = JSON.parse(localStorage.getItem('mbcpadilla_orderstore_v1')); on = !!fl && fl.mode === 'idb'; } catch (e) {}
     if (on) { var S = window.MBShift; if (!S || !S.isReady || !S.isReady()) return null; return { hist: S.rawObject(SHIFTS_KEY).hist, sales: S.rawObject(SALES_KEY).sales }; }
     return { hist: readJson(SHIFTS_KEY, { hist: [] }).hist, sales: readJson(SALES_KEY, { sales: [] }).sales };
   }

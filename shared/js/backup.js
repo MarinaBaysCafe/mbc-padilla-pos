@@ -1,27 +1,27 @@
 /* Copyright (c) 2026 Marina Bay's Cafe. All rights reserved.
-   Backup and restore of everything saved on this device (every marinabays_* key) in ONE json file.
+   Backup and restore of everything saved on this device (every mbcpadilla_* key) in ONE json file.
    - save(): downloads the file and remembers when.   - check(text): looks at a file and says if it can be restored, before anything is changed.
    - restore(parsed): writes it; if a write fails halfway, the old data is put back.   - undoRestore(): puts back the data from before the last restore.
    Not part of a backup: the PIN (hashes in a file could be guessed offline), cloud sync memory (a stale copy confuses sync), and this file's own notes. */
 (function () {
-  var PREFIX = 'marinabays_', META = 'marinabays_backup_v1', UNDO = 'marinabays_restore_undo_v1';
-  var SKIP = { 'marinabays_security_v1': 1, 'marinabays_sync_v1': 1, 'marinabays_sync_v2': 1, 'marinabays_cloud_on': 1, 'marinabays_gone_v1': 1,
-               'marinabays_config_v1_backup': 1 };
-  SKIP[META] = 1; SKIP[UNDO] = 1; SKIP['marinabays_cloud_writes'] = 1; SKIP['marinabays_cloud_reads'] = 1; SKIP['marinabays_cloud_pause'] = 1; SKIP['marinabays_testmode_v1'] = 1; SKIP['marinabays_stockdev_v1'] = 1; SKIP['marinabays_clock_v1'] = 1; SKIP['marinabays_orderstore_v1'] = 1; SKIP['marinabays_wal_v1'] = 1; SKIP['marinabays_printq_v1'] = 1;
-  var PLAIN = { 'marinabays_lastpay_v1': 1, 'marinabays_posname_v1': 1, 'marinabays_lastuser_v1': 1, 'marinabays_cust_v1': 1, 'marinabays_ordertype_v1': 1 };   // saved as plain text, not json
+  var PREFIX = 'mbcpadilla_', META = 'mbcpadilla_backup_v1', UNDO = 'mbcpadilla_restore_undo_v1';
+  var SKIP = { 'mbcpadilla_security_v1': 1, 'mbcpadilla_sync_v1': 1, 'mbcpadilla_sync_v2': 1, 'mbcpadilla_cloud_on': 1, 'mbcpadilla_gone_v1': 1,
+               'mbcpadilla_config_v1_backup': 1 };
+  SKIP[META] = 1; SKIP[UNDO] = 1; SKIP['mbcpadilla_cloud_writes'] = 1; SKIP['mbcpadilla_cloud_reads'] = 1; SKIP['mbcpadilla_cloud_pause'] = 1; SKIP['mbcpadilla_testmode_v1'] = 1; SKIP['mbcpadilla_stockdev_v1'] = 1; SKIP['mbcpadilla_clock_v1'] = 1; SKIP['mbcpadilla_orderstore_v1'] = 1; SKIP['mbcpadilla_wal_v1'] = 1; SKIP['mbcpadilla_printq_v1'] = 1; SKIP['mbcpadilla_errlog_v1'] = 1;
+  var PLAIN = { 'mbcpadilla_lastpay_v1': 1, 'mbcpadilla_posname_v1': 1, 'mbcpadilla_lastuser_v1': 1, 'mbcpadilla_cust_v1': 1, 'mbcpadilla_ordertype_v1': 1 };   // saved as plain text, not json
   // backups made before this file existed (version 1) used short names
-  var LEGACY = { menu: 'marinabays_menu_v1', inventory: 'marinabays_inventory_v1', recipes: 'marinabays_recipes_v1', counter: 'marinabays_money_v1', expenses: 'marinabays_expenses_v1',
-                 sales: 'marinabays_sales_v1', shifts: 'marinabays_shifts_v1', config: 'marinabays_config_v1', invlog: 'marinabays_invlog_v2' };
+  var LEGACY = { menu: 'mbcpadilla_menu_v1', inventory: 'mbcpadilla_inventory_v1', recipes: 'mbcpadilla_recipes_v1', counter: 'mbcpadilla_money_v1', expenses: 'mbcpadilla_expenses_v1',
+                 sales: 'mbcpadilla_sales_v1', shifts: 'mbcpadilla_shifts_v1', config: 'mbcpadilla_config_v1', invlog: 'mbcpadilla_invlog_v2' };
   // what the important keys must look like. A file that breaks one of these is refused as a whole.
   var SHAPE = {
-    'marinabays_sales_v1': function (v) { return isObj(v) && isArr(v.sales) && v.sales.every(function (s) { return isObj(s) && typeof s.id === 'string' && typeof s.net === 'number' && isArr(s.lines); }); },
-    'marinabays_shifts_v1': function (v) { return isObj(v) && isArr(v.hist) && v.hist.every(function (h) { return isObj(h) && typeof h.no === 'number'; }) && (v.cur === null || v.cur === undefined || isObj(v.cur)); },
-    'marinabays_menu_v1': function (v) { return isObj(v) && isArr(v.categories) && isArr(v.items); },
-    'marinabays_inventory_v1': function (v) { return isObj(v) && isArr(v.items); },
-    'marinabays_dailyinv_v1': function (v) { return isObj(v) && isObj(v.sheets) && isObj(v.days); },
-    'marinabays_recipes_v1': function (v) { return isObj(v) && isArr(v.recipes); },
-    'marinabays_expenses_v1': function (v) { return isObj(v) && isObj(v.days); },
-    'marinabays_money_v1': isObj, 'marinabays_config_v1': isObj
+    'mbcpadilla_sales_v1': function (v) { return isObj(v) && isArr(v.sales) && v.sales.every(function (s) { return isObj(s) && typeof s.id === 'string' && typeof s.net === 'number' && isArr(s.lines); }); },
+    'mbcpadilla_shifts_v1': function (v) { return isObj(v) && isArr(v.hist) && v.hist.every(function (h) { return isObj(h) && typeof h.no === 'number'; }) && (v.cur === null || v.cur === undefined || isObj(v.cur)); },
+    'mbcpadilla_menu_v1': function (v) { return isObj(v) && isArr(v.categories) && isArr(v.items); },
+    'mbcpadilla_inventory_v1': function (v) { return isObj(v) && isArr(v.items); },
+    'mbcpadilla_dailyinv_v1': function (v) { return isObj(v) && isObj(v.sheets) && isObj(v.days); },
+    'mbcpadilla_recipes_v1': function (v) { return isObj(v) && isArr(v.recipes); },
+    'mbcpadilla_expenses_v1': function (v) { return isObj(v) && isObj(v.days); },
+    'mbcpadilla_money_v1': isObj, 'mbcpadilla_config_v1': isObj
   };
   function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
   function isArr(v) { return Array.isArray(v); }
@@ -31,19 +31,18 @@
   /* In IndexedDB mode (orderdb.js) the orders and shift reports are not in localStorage. The old localStorage copy that may still be there is out of date, so it is left out
      and the real data is taken from shift-lib. withOrders: include them (a backup file); without: only the small things (the undo copy of a restore, which would never fit). */
   function idbOn() { return !!(window.MBShift && window.MBShift.idbMode && window.MBShift.idbMode()); }
-  function curText(k) { if (idbOn() && window.MBShift.isReady()) return k === 'marinabays_sales_v1' ? window.MBShift.salesText() : window.MBShift.shiftsText(); return localStorage.getItem(k); }
+  function curText(k) { if (idbOn() && window.MBShift.isReady()) return k === 'mbcpadilla_sales_v1' ? window.MBShift.salesText() : window.MBShift.shiftsText(); return localStorage.getItem(k); }
   function snapshot(withOrders) {
     var m = {}, on = idbOn();
-    ownKeys().forEach(function (k) { if (on && (k === 'marinabays_sales_v1' || k === 'marinabays_shifts_v1' || k === 'marinabays_wal_v1')) return; m[k] = localStorage.getItem(k); });
-    if (on && withOrders) { m['marinabays_sales_v1'] = curText('marinabays_sales_v1'); m['marinabays_shifts_v1'] = curText('marinabays_shifts_v1'); }
+    ownKeys().forEach(function (k) { if (on && (k === 'mbcpadilla_sales_v1' || k === 'mbcpadilla_shifts_v1' || k === 'mbcpadilla_wal_v1')) return; m[k] = localStorage.getItem(k); });
+    if (on && withOrders) { m['mbcpadilla_sales_v1'] = curText('mbcpadilla_sales_v1'); m['mbcpadilla_shifts_v1'] = curText('mbcpadilla_shifts_v1'); }
     return m;
   }
   function meta() { try { return JSON.parse(localStorage.getItem(META)) || {}; } catch (e) { return {}; } }
 
   /* ---------- save ---------- */
   function build() { return { app: 'marinabays', version: 2, savedAt: new Date().toISOString(), keys: snapshot(true) }; }
-  function localDay() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
-  function stamp() { return localDay(); }   // the cafe's own day, not the UTC day
+  function stamp() { var d = new Date(); return d.toISOString().slice(0, 10); }
   function save(name) {
     var text = JSON.stringify(build());
     window.MBData.download(name || ('marina-bays-backup-' + (window.MBData.todayPH ? window.MBData.todayPH() : stamp()) + '.json'), text);
@@ -90,7 +89,7 @@
   // whole days since the last saved backup, or null if there never was one
   function daysSince() { var t = lastAt(); return t ? Math.floor((Date.now() - t) / 86400000) : null; }
   // is there anything worth backing up (so a new, empty phone is not nagged)
-  function hasData() { try { if (idbOn() && window.MBShift.isReady()) return window.MBShift.storeTotals().orders > 0; var s = JSON.parse(localStorage.getItem('marinabays_sales_v1')); return !!(s && s.sales && s.sales.length); } catch (e) { return false; } }
+  function hasData() { try { if (idbOn() && window.MBShift.isReady()) return window.MBShift.storeTotals().orders > 0; var s = JSON.parse(localStorage.getItem('mbcpadilla_sales_v1')); return !!(s && s.sales && s.sales.length); } catch (e) { return false; } }
   // null when fine, else a short sentence for the Home page
   function reminder(maxDays) {
     var d = daysSince(), lim = maxDays || 7;
@@ -106,6 +105,10 @@
     try { b = typeof text === 'string' ? JSON.parse(text) : text; } catch (e) { return { ok: false, error: 'The file is not readable (it is not JSON).' }; }
     if (!isObj(b) || b.app !== 'marinabays') return { ok: false, error: 'That file is not a Marina Bay\'s backup.' };
     if (isObj(b.keys)) {
+      // backups saved before the branch split use the old key names
+      var renamed = {};
+      Object.keys(b.keys).forEach(function (k) { renamed[k.replace(/^marinabays_/, PREFIX)] = b.keys[k]; });
+      b.keys = renamed;
       Object.keys(b.keys).forEach(function (k) {
         if (bad || SKIP[k]) return;
         if (!keepKey(k)) { bad = 'The file has a key that does not belong to this app (' + String(k).slice(0, 40) + ').'; return; }
@@ -124,7 +127,7 @@
       if (SHAPE[k] && !SHAPE[k](v)) bad = 'The file is damaged (' + k.replace(PREFIX, '').replace(/_v\d+$/, '') + ' does not look right). Nothing was changed.';
     });
     if (bad) return { ok: false, error: bad };
-    var sales = 0; try { sales = JSON.parse(map['marinabays_sales_v1']).sales.length; } catch (e) {}
+    var sales = 0; try { sales = JSON.parse(map['mbcpadilla_sales_v1']).sales.length; } catch (e) {}
     return { ok: true, map: map, legacy: legacy, savedAt: b.savedAt || '', keys: keys.length, sales: sales };
   }
 
@@ -133,8 +136,8 @@
   function apply(next, replaceAll) {
     var before = snapshot(), touched = [], orders = null;
     if (idbOn()) {      // orders and shifts go through the order storage, the rest through localStorage as before
-      orders = { sales: next['marinabays_sales_v1'], shifts: next['marinabays_shifts_v1'] };
-      var n2 = {}; Object.keys(next).forEach(function (k) { if (k !== 'marinabays_sales_v1' && k !== 'marinabays_shifts_v1') n2[k] = next[k]; }); next = n2;
+      orders = { sales: next['mbcpadilla_sales_v1'], shifts: next['mbcpadilla_shifts_v1'] };
+      var n2 = {}; Object.keys(next).forEach(function (k) { if (k !== 'mbcpadilla_sales_v1' && k !== 'mbcpadilla_shifts_v1') n2[k] = next[k]; }); next = n2;
     }
     try {
       Object.keys(next).forEach(function (k) { localStorage.setItem(k, next[k]); touched.push(k); });
@@ -174,7 +177,7 @@
     var list = order.map(function (id) { return by[id]; }); list.sort(sortBy);
     return { list: list.concat(junk), res: res };
   }
-  var SALES_K = 'marinabays_sales_v1', SHIFTS_K = 'marinabays_shifts_v1', STOCKMV_K = 'marinabays_stockmv_v1';
+  var SALES_K = 'mbcpadilla_sales_v1', SHIFTS_K = 'mbcpadilla_shifts_v1', STOCKMV_K = 'mbcpadilla_stockmv_v1';
   function saleId(r) { return r && typeof r === 'object' && typeof r.id === 'string' && r.id ? r.id : null; }
   function shiftNo(r) { return r && typeof r === 'object' && r.no != null && isFinite(Number(r.no)) ? Number(r.no) : null; }
   function mergePlan(map) {
@@ -215,7 +218,7 @@
     var merged = mergePlan(c.map);
     var r = apply(merged.map, !c.legacy);
     if (!r.ok) { try { localStorage.removeItem(UNDO); } catch (e) {} return r; }
-    try { localStorage.removeItem('marinabays_gone_v1'); } catch (e) {}
+    try { localStorage.removeItem('mbcpadilla_gone_v1'); } catch (e) {}
     return { ok: true, undo: undo, plan: merged.plan };
   }
   // the safety copy is as big as the data, so it is not kept for ever
@@ -224,7 +227,7 @@
     var u; try { u = JSON.parse(localStorage.getItem(UNDO)); } catch (e) { u = null; }
     if (!u || !isObj(u.keys)) return { ok: false, error: 'There is nothing to undo.' };
     var r = apply(u.keys, true);
-    if (r.ok) { try { localStorage.removeItem(UNDO); localStorage.removeItem('marinabays_gone_v1'); } catch (e) {} }
+    if (r.ok) { try { localStorage.removeItem(UNDO); localStorage.removeItem('mbcpadilla_gone_v1'); } catch (e) {} }
     return r;
   }
   /* ---------- save and check ----------
@@ -236,7 +239,7 @@
     ((s && Array.isArray(s.sales)) ? s.sales : []).forEach(function (x) { n++; c += Math.round((Number(x && x.net) || 0) * 100); });
     return { orders: n, centavos: c, shifts: (h && Array.isArray(h.hist)) ? h.hist.length : 0 };
   }
-  function liveTotals() { return totals(curText('marinabays_sales_v1'), curText('marinabays_shifts_v1')); }
+  function liveTotals() { return totals(curText('mbcpadilla_sales_v1'), curText('mbcpadilla_shifts_v1')); }
   async function verifyText(text, pw, live) {
     var plain = text;
     if (isEncrypted(text)) { try { plain = await decrypt(text, pw); } catch (e) { return { ok: false, error: 'The saved file could not be opened again: ' + e.message }; } }
@@ -247,7 +250,7 @@
     Object.keys(o.keys).forEach(function (k) { if (bad) return; if (typeof o.keys[k] !== 'string') { bad = k + ' is not text'; return; } map[k] = o.keys[k]; if (!PLAIN[k]) { try { JSON.parse(map[k]); } catch (e) { bad = k + ' cannot be read'; } } });
     if (bad) return { ok: false, error: 'The saved file is damaged (' + bad + ').' };
     var c = { map: map };
-    var f = totals(c.map['marinabays_sales_v1'], c.map['marinabays_shifts_v1']), same = f.orders === live.orders && f.centavos === live.centavos && f.shifts === live.shifts;
+    var f = totals(c.map['mbcpadilla_sales_v1'], c.map['mbcpadilla_shifts_v1']), same = f.orders === live.orders && f.centavos === live.centavos && f.shifts === live.shifts;
     return { ok: same, file: f, live: live, size: text.length, error: same ? '' : 'The file does not match this device (orders ' + f.orders + ' vs ' + live.orders + ', shifts ' + f.shifts + ' vs ' + live.shifts + ', money ' + f.centavos + ' vs ' + live.centavos + ' centavos).' };
   }
   async function saveChecked(pw) {
