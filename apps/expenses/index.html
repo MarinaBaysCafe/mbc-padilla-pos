@@ -4,6 +4,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="../../shared/js/branch-migrate.js"></script>
+<script src="../../shared/js/errlog.js"></script>
 <script src="../../shared/js/security.js"></script>
 <script src="../../shared/js/roles.js"></script>
 <script src="../../shared/js/quota.js"></script>
@@ -217,8 +219,8 @@
 <script src="../../shared/js/app-data.js"></script>
 <script>
 (function () {
-  var KEY = 'marinabays_expenses_v1';
-  var COUNTER_KEY = 'marinabays_money_v1';
+  var KEY = 'mbcpadilla_expenses_v1';
+  var COUNTER_KEY = 'mbcpadilla_money_v1';
   var TZ = 'Asia/Manila';
   var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   var DEFAULT_CATS = [];
@@ -355,12 +357,12 @@
     $('cashTotal').textContent = peso(cash);
     $('onlineTotal').textContent = peso(online);
     $('grandTotal').textContent = peso(cash + online);
-    var c = counted(selected), cashLine = $('cashline');
+    var c = counted(selected), cl = $('cashline');
     if (c > 0) {
-      cashLine.hidden = false;
-      cashLine.innerHTML = 'Cash counted this day <b class="num">' + peso(c) + '</b>. After cash expenses <b class="num">' + peso(c - cash) +
+      cl.hidden = false;
+      cl.innerHTML = 'Cash counted this day <b class="num">' + peso(c) + '</b>. After cash expenses <b class="num">' + peso(c - cash) +
         '</b>. <a class="btn sm" href="../money-counter/">Open counter</a>';
-    } else { cashLine.hidden = true; }
+    } else { cl.hidden = true; }
   }
   $('list').addEventListener('click', function (e) { var b = e.target.closest('button[data-id]'); if (b) startEdit(b.getAttribute('data-id')); });
   function goDay(k) { selected = k; resetForm(); paintDay(); }

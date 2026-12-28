@@ -5,7 +5,7 @@
   window.MBCharge = { init: init };
   function init(ctx) {
     var D = window.MBData, esc = D.esc, S = window.MBShift, MM = window.MBMoney, $ = ctx.$, money = ctx.money, CFG = ctx.CFG;
-    var PAY_KEY = 'marinabays_lastpay_v1';
+    var PAY_KEY = 'mbcpadilla_lastpay_v1';
     var pay = null, lastSale = null, charging = false, oidRec = null;      // oidRec: the order id kept for this exact order, so a retry saves the same order, never a second one
     var printed = {}, kTimer = 0;     // printed: which copies of the last sale were printed (bar, kit); kTimer: the kitchen status check
     /* Big money safety. Typed amounts are read with amt(): a number, never below 0, never above MAXAMT (so a slip of the finger like 5000000 is caught,
@@ -274,8 +274,8 @@
     function storageNudge() {
       try {
         if (!window.MBStorage) return;
-        var u = window.MBStorage.usage(), last = Number(sessionStorage.getItem('mb_nudge') || 0);
-        if (u.pct >= 80 && Date.now() - last > 1800000) { sessionStorage.setItem('mb_nudge', String(Date.now())); D.toast('Storage is ' + u.pct + '% full. Save a backup in Data soon.'); }
+        var u = window.MBStorage.usage(), last = Number(sessionStorage.getItem('mbcpadilla_s_nudge') || 0);
+        if (u.pct >= 80 && Date.now() - last > 1800000) { sessionStorage.setItem('mbcpadilla_s_nudge', String(Date.now())); D.toast('Storage is ' + u.pct + '% full. Save a backup in Data soon.'); }
       } catch (e) {}
     }
     async function completeSale() {
@@ -337,11 +337,11 @@
         lastSale = sale; printed = {}; ctx.finishOrder(); storageNudge();
         ctx.setMode('done'); renderDone();
         var cash = S.cashOf(sale) > 0;
+        // drawer printers that are not printing this receipt still open the drawer
+        if (MBPrinter.hasDrawer()) MBPrinter.openDrawer({ cash: cash, skipReceiptPrinters: cfg.autoPrint }).then(function (m) { if (m) D.toast(m); }).catch(function () {});
         if (cfg.autoPrint) {
           MBPrinter.print('pos', function (p) { S.saleReceipt(p, sale); }, { sale: true, cash: cash }).then(function (m) { if (m) D.toast(m); if (window.MBPrintQ) MBPrintQ.result(sale.id, 'sale', m); }).catch(function (e) { if (window.MBPrintQ) MBPrintQ.fail(sale.id, 'sale', 'Could not print: ' + (e && e.message)); });      // the order is already saved; a receipt that did not print waits in the print queue
         }
-        // drawer printers that are not printing this receipt still open the drawer
-        if (MBPrinter.hasDrawer()) MBPrinter.openDrawer({ cash: cash, skipReceiptPrinters: cfg.autoPrint }).then(function (m) { if (m) D.toast(m); }).catch(function () {});
       } finally { charging = false; var gb2 = $('payGo'); if (gb2 && gb2.isConnected) gb2.disabled = false; }
     }
     function copyLabel(k) {
@@ -411,21 +411,22 @@
       try { var m = await MBPrinter.print('pos', function (p) { if (!queued) p.center('*** REPRINT ***'); S.saleReceipt(p, lastSale); }); if (m) D.toast(m); if (window.MBPrintQ) MBPrintQ.result(sid, 'sale', m); }
       finally { btn.disabled = false; btn.textContent = old; }
     }
+    var startCounts = {};
     function openStart() {
       ctx.setMode('start');
-      var last = S.lastStart();
       $('sheet').innerHTML = '<div class="sh-head"><div class="t"><b>Start a shift</b><span>Needed before a sale can be saved</span></div><button class="icon-btn" data-close aria-label="Close">&times;</button></div><div class="sh-body">' +
-        '<div class="help2">Sales, cash, and expenses are totaled for each shift. The starting cash is the same as last time. Change it only if the drawer starts with a different amount. Cash sales are the extra cash on top of it.</div>' +
-        '<div class="frow"><label for="stCash">Starting cash</label><input class="field num" id="stCash" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" value="' + esc(last) + '"></div>' +
+        '<div class="help2">Sales, cash, and expenses are totaled for each shift. Count the bills and coins of the starting cash in the drawer.</div>' +
+        '<div id="stCount"></div>' +
         '<div class="frow"><label for="stBy">Opened by</label><input class="field" id="stBy" type="text" maxlength="30" placeholder="Name" value="' + esc(S.lastUser()) + '" autocomplete="off"></div>' +
         '</div><div class="sh-foot"><button class="text-btn" data-close>Cancel</button><button class="primary" id="startGo">Start shift and charge</button></div>';
+      MBCount.mount($('stCount'), startCounts);
       ctx.openSheet();
     }
     async function doStart() {
-      var v = $('stCash').value.trim();
-      if (v === '' || isNaN(parseFloat(v)) || parseFloat(v) < 0) { D.toast('Enter the starting cash'); $('stCash').focus(); return; }
+      var cash = MBCount.total(startCounts);
+      if (!cash && !(await S.ask('You counted no cash. Start with ₱0.00?', 'Start with 0', 'Starting cash'))) return;
       var w = S.syncWarning('start'); if (w && !(await S.ask(w, 'Start anyway', 'Start the shift?'))) return;
-      S.start(parseFloat(v), $('stBy').value);
+      S.start(cash, $('stBy').value, MBCount.clean(startCounts)); startCounts = {};
       openCharge();
     }
     $('sheet').addEventListener('click', function (e) {

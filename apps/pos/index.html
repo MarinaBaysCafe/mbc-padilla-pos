@@ -4,6 +4,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="../../shared/js/branch-migrate.js"></script>
+<script src="../../shared/js/errlog.js"></script>
 <script src="../../shared/js/security.js"></script>
 <script src="../../shared/js/roles.js"></script>
 <script src="../../shared/js/quota.js"></script>
@@ -163,6 +165,7 @@
 <script src="../../shared/js/app-data.js"></script>
 <script src="../../shared/js/storage-guard.js"></script>
 <script src="../../shared/js/money.js"></script>
+<script src="../../shared/js/cashcount.js"></script>
 <script src="../../shared/js/vault.js"></script>
 <script src="../../shared/js/version.js"></script>
 <script src="../../shared/js/problems.js"></script>
@@ -182,7 +185,7 @@
 <script>
 MBShift.ready(function () {
   var D = window.MBData, esc = D.esc, $ = function (id) { return document.getElementById(id); };
-  var CART_KEY = 'marinabays_cart_v1';
+  var CART_KEY = 'mbcpadilla_cart_v1';
   var cart = [];
   // quantities and prices read back from storage are made into numbers, so a damaged value cannot end up in the page as text
   function cleanCart(c) {
@@ -192,14 +195,14 @@ MBShift.ready(function () {
   try { cart = cleanCart(JSON.parse(localStorage.getItem(CART_KEY))); } catch (e) { cart = []; }
   function saveCart() { try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch (e) {} }
   /* ---------- hold an order and come back to it ---------- */
-  var HELD_KEY = 'marinabays_held_v1', REM_KEY = 'marinabays_removed_v1', held = [], removed = [];
+  var HELD_KEY = 'mbcpadilla_held_v1', REM_KEY = 'mbcpadilla_removed_v1', held = [], removed = [];
   try { var h0 = JSON.parse(localStorage.getItem(HELD_KEY) || '[]'); held = Array.isArray(h0) ? h0 : []; } catch (e) { held = []; }
   try { var r0 = JSON.parse(localStorage.getItem(REM_KEY) || '[]'); removed = Array.isArray(r0) ? r0 : []; } catch (e) { removed = []; }
   function saveHeld() { try { localStorage.setItem(HELD_KEY, JSON.stringify(held)); return true; } catch (e) { return false; } }
   function saveRemoved() { try { if (removed.length) localStorage.setItem(REM_KEY, JSON.stringify(removed)); else localStorage.removeItem(REM_KEY); } catch (e) {} }
 
   var fixing = null; // an earlier order being corrected: { id, label, disc }
-  var CUST_KEY = 'marinabays_cust_v1', cust = '';
+  var CUST_KEY = 'mbcpadilla_cust_v1', cust = '';
   try { cust = localStorage.getItem(CUST_KEY) || ''; } catch (e) { cust = ''; }
   function setCust(v) { cust = String(v || '').slice(0, 40); try { if (cust) localStorage.setItem(CUST_KEY, cust); else localStorage.removeItem(CUST_KEY); } catch (e) {} }
   // The privacy notice: shown once on this phone when a customer name is first saved (and again after the notice is edited). It never blocks the order.
@@ -217,7 +220,7 @@ MBShift.ready(function () {
     var all = document.querySelectorAll('[data-cust]'), i;
     for (i = 0; i < all.length; i++) if (all[i] !== e.target) all[i].value = cust;
   });
-  var TYPE_KEY = 'marinabays_ordertype_v1', orderType = 'dine';
+  var TYPE_KEY = 'mbcpadilla_ordertype_v1', orderType = 'dine';
   try { if (localStorage.getItem(TYPE_KEY) === 'take') orderType = 'take'; } catch (e) {}
   function setType(t) { orderType = t === 'take' ? 'take' : 'dine'; try { localStorage.setItem(TYPE_KEY, orderType); } catch (e) {} }
 
@@ -962,7 +965,7 @@ MBShift.ready(function () {
       '<button class="icon-btn" data-close aria-label="Close">&times;</button></div><div class="sh-body">';
     h += list.map(function (s) {
       var row = '<button class="prow" data-oid="' + esc(s.id) + '"><div class="what"><b>' + esc(saleLabel(s)) + ' · ' + esc(S.fmtTime(s.t)) +
-        (s.cor ? '<span class="badge warn">Corrected</span>' : '') + '</b><span class="s">' + esc(S.typeText(s.type)) + ' · ' + esc(linesText(s)) + '</span></div><div class="r num">' + D.pesoShort(s.net) + '</div></button>';
+        (s.cor ? '<span class="badge warn">' + (s.rfd ? 'Refunded' : 'Corrected') + '</span>' : '') + '</b><span class="s">' + esc(S.typeText(s.type)) + ' · ' + esc(linesText(s)) + '</span></div><div class="r num">' + D.pesoShort(s.net) + '</div></button>';
       // orders of the open shift can be swiped to delete (PIN needed); older ones can only be looked at and reprinted
       return S.current() && s.shift === S.current().no ? '<div class="swrow"><button class="sw-del" data-odel="' + esc(s.id) + '" tabindex="-1" aria-hidden="true">Delete</button><div class="sw-in">' + row + '</div></div>' : row;
     }).join('') || '<div class="empty">No orders on this day.</div>';
@@ -987,7 +990,7 @@ MBShift.ready(function () {
     var s = saleById(id); if (!s) { renderHist(); return; }
     mode = 'ord'; hId = id;
     var h = '<div class="sh-head"><button class="icon-btn" data-hback aria-label="Back">&#8249;</button><div class="t"><b>' + esc(saleLabel(s)) + '</b><span>' + esc(S.fmtDT(s.t)) + ' · ' + esc(S.typeText(s.type)) +
-      (s.cor ? ' · Corrected' : '') + '</span></div><button class="icon-btn" data-close aria-label="Close">&times;</button></div><div class="sh-body">';
+      (s.cor ? ' · ' + (s.rfd ? 'Refunded' : 'Corrected') : '') + '</span></div><button class="icon-btn" data-close aria-label="Close">&times;</button></div><div class="sh-body">';
     var lineAt = function (l) {
       var unit = l.price; (l.addons || []).forEach(function (a) { unit += a.p; });
       var meta = []; if (l.opt) meta.push(l.opt); (l.sel || []).forEach(function (x) { if (x.v) meta.push(x.v); }); (l.addons || []).forEach(function (a) { meta.push('+ ' + a.n); });
@@ -1001,11 +1004,11 @@ MBShift.ready(function () {
     if (s.disc) h += '<div class="line"><div class="l1"><span>Discount</span><span class="num">-' + D.pesoShort(s.disc) + '</span></div></div>';
     h += '<div class="totalrow"><span>Total</span><span class="num">' + money(s.net) + '</span></div>' +
       '<div class="help2">' + payText(s) + (s.emp ? ' · ' + esc(s.emp) : '') + (s.fix ? ' · Correction of an earlier order' : '') + '</div>' +
-      (s.cor ? '<div class="help2">Marked Corrected' + (s.corT ? ' on ' + esc(S.fmtDT(s.corT)) : '') + '. It is not counted in sales. No money was returned.</div>' : '') +
+      (s.cor ? '<div class="help2">Marked ' + (s.rfd ? 'Refunded' : 'Corrected') + (s.corT ? ' on ' + esc(S.fmtDT(s.corT)) : '') + '. It is not counted in sales. ' + (s.rfd ? 'The money was returned.' : 'No money was returned.') + '</div>' : '') +
       (s.bp || s.tb || s.own || s.cust ? '<div class="help2">' + [s.bp ? 'Beeper ' + esc(s.bp) : '', s.tb ? 'Table ' + esc(s.tb) : '', s.cust ? 'Customer: ' + esc(s.cust) : '', s.own ? "Owner's order" : ''].filter(Boolean).join(' · ') + '</div>' : '') + '</div>';
     var inOpen = !!(S.current() && s.shift === S.current().no);
     if (!s.cor && !inOpen) h = h.replace(/<\/div>$/, '') + '<div class="help2">This order is from a closed shift, so it cannot be corrected here.</div></div>';
-    h += '<div class="sh-foot">' + (!s.cor && inOpen ? '<button class="text-btn danger" id="ordCor">Mark corrected</button><button class="secondary" id="ordFix">Correct order</button>' : '') +
+    h += '<div class="sh-foot">' + (!s.cor && S.current() ? '<button class="text-btn danger" id="ordRef">Refund</button>' : '') + (!s.cor && inOpen ? '<button class="text-btn danger" id="ordCor">Mark corrected</button><button class="secondary" id="ordFix">Correct order</button>' : '') +
       (inOpen ? '<button class="text-btn danger" id="ordDel">Delete</button>' : '') +
       '<button class="primary" id="ordPrint">Print receipt</button></div>';
     $('sheet').innerHTML = h;
@@ -1033,7 +1036,9 @@ MBShift.ready(function () {
     b = t.closest('button[data-oid]'); if (b) { renderOrd(b.getAttribute('data-oid')); return; }
     if (t.closest('[data-hback]')) { renderHist(); return; }
     var s = hId ? saleById(hId) : null; if (!s) return;
-    if (t.id === 'ordCor') {
+    if (t.id === 'ordRef') {
+      if (await S.refund(s.id)) { paintOrdBtn(); renderOrd(s.id); D.toast('Order refunded'); }
+    } else if (t.id === 'ordCor') {
       var rp = await S.correctPrompt({ title: 'Mark ' + saleLabel(s) + ' corrected', detail: money(s.net) + ' will be left out of the sales totals and the drawer. No money is returned. If the order was wrong, record the right one again.' });
       if (rp.ok) {
         var g1 = await MBGuard.ask({ title: 'Mark ' + saleLabel(s) + ' corrected', detail: money(s.net) + ' will be left out of the sales totals.' });
@@ -1060,7 +1065,7 @@ MBShift.ready(function () {
   });
 
   /* ---------- Out of stock: the cashier switches an item on or off, and it takes effect at once ----------
-     Saved on this phone (marinabays_avail_v1) and shared with the other phones through the cloud (sync_avail). It does not touch the menu,
+     Saved on this phone (mbcpadilla_avail_v1) and shared with the other phones through the cloud (sync_avail). It does not touch the menu,
      so a cashier can use it even though only managers can edit the menu. */
   function paintOosBtn() {
     var n = D.outCount(), b = $('oosBtn');

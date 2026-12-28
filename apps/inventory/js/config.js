@@ -2,11 +2,11 @@
 
 // The daily inventory lives in the cafe's own database key (backed up with everything else,
 // synced by shared/js/cloud.js, cleared by Data > Start fresh). Keep it equal to KEY in shared/js/daily-inv.js.
-export const STORAGE_KEY = "marinabays_dailyinv_v1";
+export const STORAGE_KEY = "mbcpadilla_dailyinv_v1";
 
 // The standalone version of this app used this key. If it is found (same web address) and
 // the new key is still empty, its data is copied over once.
-export const LEGACY_STORAGE_KEY = "cafe_inventory_v1";
+export const LEGACY_STORAGE_KEY = "mbcpadilla_cafe_inventory_v1";
 
 // The only sheet the POS fills by itself (cups and lids used by the drinks sold).
 export const SALES_SHEET = "bar";

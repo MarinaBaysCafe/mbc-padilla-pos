@@ -80,7 +80,7 @@
 <script>
 (function () {
   'use strict';
-  var CK = 'mb_public_menu_v1', cfg = window.MB_FIREBASE_CONFIG || {}, SN = window.MBMenuSnap, state = { snap: null, t: '', fromCache: false, q: '' };
+  var CK = 'mbcpadilla_s_public_menu_v1', cfg = window.MB_FIREBASE_CONFIG || {}, SN = window.MBMenuSnap, state = { snap: null, t: '', fromCache: false, q: '' };
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function anchor(id) { return 'c-' + String(id).toLowerCase().replace(/[^a-z0-9]+/g, '-'); }

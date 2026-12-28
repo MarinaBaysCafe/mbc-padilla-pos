@@ -4,6 +4,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="../../shared/js/branch-migrate.js"></script>
+<script src="../../shared/js/errlog.js"></script>
 <script src="../../shared/js/security.js"></script>
 <script src="../../shared/js/roles.js"></script>
 <script src="../../shared/js/quota.js"></script>
@@ -223,7 +225,7 @@
 <script>
 (function () {
   var DENOMS = [1000, 500, 200, 100, 50, 20, 10, 5, 1];
-  var KEY = 'marinabays_money_v1';
+  var KEY = 'mbcpadilla_money_v1';
   var TZ = 'Asia/Manila';
   var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   var $ = MBUtil.$;
@@ -289,7 +291,7 @@
   function expensesOf(k) {
     var out = { cash: 0, online: 0, list: [] };
     try {
-      var s = JSON.parse(localStorage.getItem('marinabays_expenses_v1')) || {};
+      var s = JSON.parse(localStorage.getItem('mbcpadilla_expenses_v1')) || {};
       ((s.days || {})[k] || []).forEach(function (x) { out[x.src === 'online' ? 'online' : 'cash'] += x.amt || 0; out.list.push(x); });
     } catch (e) {}
     return out;
