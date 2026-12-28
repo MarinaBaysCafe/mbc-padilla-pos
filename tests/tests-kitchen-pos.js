@@ -5,10 +5,10 @@ var K = require('./jsdom-kit'), FX = require('./fixtures'), ok = K.ok, sleep = K
 function q(d, s) { return d.querySelector(s); }
 var LATTE = { name: 'Latte', opt: '16 oz', price: 120, addons: [], note: '', qty: 1, k: 'k1', cat: 'c1' };     // Drinks section: not food
 var MOCHA = { name: 'Mocha', opt: 'Regular', price: 100, addons: [], note: 'less sugar', qty: 2, k: 'k2', cat: 'c2' };   // Food section: food
-function kitchen(w) { return JSON.parse(w.localStorage.getItem('marinabays_kitchen_v1') || '{"tickets":[]}').tickets; }
+function kitchen(w) { return JSON.parse(w.localStorage.getItem('mbcpadilla_kitchen_v1') || '{"tickets":[]}').tickets; }
 async function openPos(lines) {
   var dom = await K.open('apps/pos/', { wait: 900, seed: {
-    marinabays_cart_v1: lines, marinabays_menu_v1: FX.menu(), marinabays_config_v1: Object.assign(FX.config(), { tags: { ask: false } }) } });
+    mbcpadilla_cart_v1: lines, mbcpadilla_menu_v1: FX.menu(), mbcpadilla_config_v1: Object.assign(FX.config(), { tags: { ask: false } }) } });
   dom.window.MBShift.start(100, 'Ana');
   return dom;
 }

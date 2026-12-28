@@ -2,10 +2,10 @@
 /* The POS screens added in the POS update (edit an order line, the Change box) and the "waiting to sync" chip. Needs jsdom. */
 var K = require('./jsdom-kit'), FX = require('./fixtures'), ok = K.ok, sleep = K.sleep;
 function q(d, s) { return d.querySelector(s); }
-function cart(w) { return JSON.parse(w.localStorage.getItem('marinabays_cart_v1') || '[]'); }
+function cart(w) { return JSON.parse(w.localStorage.getItem('mbcpadilla_cart_v1') || '[]'); }
 var LATTE = { name: 'Latte', opt: '16 oz', price: 120, addons: [], note: '', qty: 2, k: 'i1|0||', itemId: 'i1', optIdx: 0 };
 var MOCHA = { name: 'Mocha', opt: 'Regular', price: 5, addons: [], note: '', qty: 1, k: 'k2' };       // not on the menu: it can still be edited
-function seed(lines, extra) { var s = { marinabays_cart_v1: lines, marinabays_menu_v1: FX.menu(), marinabays_config_v1: Object.assign(FX.config(), { tags: { ask: false } }) }; Object.keys(extra || {}).forEach(function (k) { s[k] = extra[k]; }); return s; }
+function seed(lines, extra) { var s = { mbcpadilla_cart_v1: lines, mbcpadilla_menu_v1: FX.menu(), mbcpadilla_config_v1: Object.assign(FX.config(), { tags: { ask: false } }) }; Object.keys(extra || {}).forEach(function (k) { s[k] = extra[k]; }); return s; }
 async function open(lines) { var dom = await K.open('apps/pos/', { wait: 900, seed: seed(lines) }); dom.window.MBShift.start(100, 'Ana'); return dom; }
 
 (async function () {

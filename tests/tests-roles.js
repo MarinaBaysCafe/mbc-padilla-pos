@@ -21,7 +21,7 @@ function browser(ls, ss, attrs) {
   vm.runInContext(read('shared/js/roles.js'), ctx);
   return { R: ctx.MBRole, classes: classes, ctx: ctx };
 }
-var KEY = 'marinabays_role_v1';
+var KEY = 'mbcpadilla_role_v1';
 
 var b = browser(store(), store());
 ok(b.R.limited() === false && b.R.role() === '', 'a phone that never signed in has no role and is not limited');
@@ -48,12 +48,12 @@ ok(flips === 1, 'a changed role tells the page once');
 
 /* manager PIN unlock lasts 10 minutes, for this session only */
 ls = store(); ss = store(); browser(ls, ss).R.set('anna@gmail.com', 'cashier');
-ss.setItem('mb_mgr_unlock', String(Date.now() - 60000));
+ss.setItem('mbcpadilla_s_mgr_unlock', String(Date.now() - 60000));
 ok(browser(ls, ss).R.limited() === false, 'after the manager PIN, the phone is open for a while');
-ss.setItem('mb_mgr_unlock', String(Date.now() - 11 * 60000));
+ss.setItem('mbcpadilla_s_mgr_unlock', String(Date.now() - 11 * 60000));
 ok(browser(ls, ss).R.limited() === true, 'after 10 minutes it is limited again');
-b = browser(ls, ss); ss.setItem('mb_mgr_unlock', String(Date.now())); b.R.lockAgain();
-ok(b.R.limited() === true && !ss.getItem('mb_mgr_unlock'), 'lockAgain closes it at once');
+b = browser(ls, ss); ss.setItem('mbcpadilla_s_mgr_unlock', String(Date.now())); b.R.lockAgain();
+ok(b.R.limited() === true && !ss.getItem('mbcpadilla_s_mgr_unlock'), 'lockAgain closes it at once');
 ok(browser(store({ [KEY]: '{not json' }), store()).R.limited() === false, 'a damaged saved role does not crash the page');
 
 /* ---- every page is wired the same way ---- */
@@ -101,7 +101,7 @@ ok(browser(lsOld, store()).R.savedAt() === 12345, 'savedAt is read back after th
 lsOld.setItem(KEY, '{damaged'); ok(browser(lsOld, store()).R.savedAt() === 0, 'a damaged saved role gives savedAt 0 (so it is looked up again)');
 var cl = read('shared/js/cloud.js');
 ok(/ROLE_MAX_AGE = 12 \* 3600000/.test(cl), 'cloud.js looks the role up again only when it is older than 12 hours');
-ok(/function roleFresh\(email\)/.test(cl) && /if \(roleFresh\(email\)\) return;/.test(cl), 'findRole does nothing while the saved role is recent');
+ok(/function roleFresh\(email\)/.test(cl) && /if \(roleFresh\(email\)\) return Promise\.resolve\(\);/.test(cl), 'findRole does nothing while the saved role is recent');
 ok(/markRoleCheck\(\);\s*\n\s*await backend\.signIn\(/.test(cl) && /markRoleCheck\(\);\s*\n\s*await backend\.signInGoogle\(/.test(cl), 'both sign in ways ask for a fresh lookup');
 ok(/if \(!r\) return;/.test(cl), 'a lookup that cannot finish keeps the saved role');
 

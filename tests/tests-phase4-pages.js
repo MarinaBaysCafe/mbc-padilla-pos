@@ -7,7 +7,7 @@ var K = require('./jsdom-kit'), ok = K.ok, sleep = K.sleep;
 function oldOrder(i) { return { id: 'sale-old-' + i, rno: 'P1-' + String(i).padStart(6, '0'), t: Date.now() - (60 - i) * 60000, shift: 1, n: i, q: i, emp: 'Ana', lines: [{ name: 'Latte', opt: '16 oz', itemId: 'i1', price: 100.5, qty: 1, addons: [] }], gross: 100.5, disc: 0, net: 100.5, pay: 'cash', ca: 100.5, pays: [], discs: [], v: 1, u: 1, sv: 2 }; }
 function base(n) {
   var sales = []; for (var i = 1; i <= n; i++) sales.push(oldOrder(i));
-  return { marinabays_sales_v1: { sales: sales }, marinabays_shifts_v1: { nextNo: 2, hist: [{ no: 1, openedAt: Date.now() - 7200000, closedAt: Date.now() - 3600000, openedBy: 'Ana', startCash: 0, net: n * 100.5, orders: n, v: 1, u: 1, sv: 2 }], cur: null }, marinabays_backup_v1: { t: Date.now(), size: 1 } };
+  return { mbcpadilla_sales_v1: { sales: sales }, mbcpadilla_shifts_v1: { nextNo: 2, hist: [{ no: 1, openedAt: Date.now() - 7200000, closedAt: Date.now() - 3600000, openedBy: 'Ana', startCash: 0, net: n * 100.5, orders: n, v: 1, u: 1, sv: 2 }], cur: null }, mbcpadilla_backup_v1: { t: Date.now(), size: 1 } };
 }
 function dump(w) { var o = {}; for (var i = 0; i < w.localStorage.length; i++) { var k = w.localStorage.key(i); o[k] = w.localStorage.getItem(k); } return o; }
 function setv(w, el, v) { el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); el.dispatchEvent(new w.Event('change', { bubbles: true })); }
@@ -20,13 +20,13 @@ function setv(w, el, v) { el.value = v; el.dispatchEvent(new w.Event('input', { 
   ok(/40 orders and 1 shifts are kept in the browser/.test($('osInfo').textContent) && !$('osMove').hidden && $('osBack').hidden, 'data: shows the orders are in the small storage and offers the move (' + $('osInfo').textContent.slice(0, 80) + ')');
   K.click(w, $('osMove')); await sleep(1500);
   ok(/Done\. 40 orders and 1 shifts were copied and checked/.test($('osMsg').textContent), 'data: the move reports what was copied and checked (' + $('osMsg').textContent.slice(0, 90) + ')');
-  ok(JSON.parse(w.localStorage.getItem('marinabays_orderstore_v1')).mode === 'idb', 'data: the phone now uses the new storage'); var ls1 = dump(w);
-  ok(JSON.parse(ls1.marinabays_sales_v1).sales.length === 40, 'data: the old copy is still there');
-  ok(JSON.parse(w.localStorage.getItem('marinabays_audit_v1') || '[]').some(function (x) { return x.a === 'Move orders to the new storage'; }), 'data: the move is in the activity log'); w.close();
+  ok(JSON.parse(w.localStorage.getItem('mbcpadilla_orderstore_v1')).mode === 'idb', 'data: the phone now uses the new storage'); var ls1 = dump(w);
+  ok(JSON.parse(ls1.mbcpadilla_sales_v1).sales.length === 40, 'data: the old copy is still there');
+  ok(JSON.parse(w.localStorage.getItem('mbcpadilla_audit_v1') || '[]').some(function (x) { return x.a === 'Move orders to the new storage'; }), 'data: the move is in the activity log'); w.close();
   // ---- the move needs a recent backup file ----
-  var idb2 = new FDBFactory(), nb = base(10); delete nb.marinabays_backup_v1;
+  var idb2 = new FDBFactory(), nb = base(10); delete nb.mbcpadilla_backup_v1;
   dom = await K.open('apps/data/', { seed: nb, wait: 900, pre: function (w) { w.indexedDB = idb2; w.location.reload = function () {}; } }); w = dom.window; d = w.document; $ = function (id) { return d.getElementById(id); };
-  K.click(w, $('osMove')); await sleep(300); ok(/backup file first/.test($('osMsg').textContent) && JSON.parse(w.localStorage.getItem('marinabays_orderstore_v1') || '{}').mode !== 'idb', 'data: without a recent backup file the move is refused and nothing changes'); w.close();
+  K.click(w, $('osMove')); await sleep(300); ok(/backup file first/.test($('osMsg').textContent) && JSON.parse(w.localStorage.getItem('mbcpadilla_orderstore_v1') || '{}').mode !== 'idb', 'data: without a recent backup file the move is refused and nothing changes'); w.close();
 
   // ---- the pages open and sell in the new storage ----
   dom = await K.open('apps/home/', { seed: ls1, wait: 1500, pre: pre }); w = dom.window; d = w.document;
@@ -43,7 +43,7 @@ function setv(w, el, v) { el.value = v; el.dispatchEvent(new w.Event('input', { 
   ok(!$('osBack').hidden && $('osMove').hidden && /Orders are in the new storage since/.test($('osInfo').textContent) && /Daily check: matches/.test($('osInfo').textContent), 'data: shows the new storage, the move check, the daily check and Go back (' + $('osInfo').textContent.slice(0, 120) + ')');
   ok(/7 days/.test($('osFinishWhy').textContent), 'data: Delete the old copy says it is not available yet (' + $('osFinishWhy').textContent + ')');
   K.click(w, $('osBack')); await sleep(200); K.click(w, d.getElementById('mdlOk')); await sleep(900);
-  ok(JSON.parse(w.localStorage.getItem('marinabays_orderstore_v1')).mode === 'ls' && JSON.parse(w.localStorage.getItem('marinabays_sales_v1')).sales.length === 41, 'data: going back wrote all 41 orders to the old storage and switched'); w.close();
+  ok(JSON.parse(w.localStorage.getItem('mbcpadilla_orderstore_v1')).mode === 'ls' && JSON.parse(w.localStorage.getItem('mbcpadilla_sales_v1')).sales.length === 41, 'data: going back wrote all 41 orders to the old storage and switched'); w.close();
 
   // ---- automatic backups ----
   var idb3 = new FDBFactory(), pre3 = function (w) { w.indexedDB = idb3; w.location.reload = function () {}; };
@@ -74,12 +74,12 @@ function setv(w, el, v) { el.value = v; el.dispatchEvent(new w.Event('input', { 
 
   // ---- long lists, 50 at a time ----
   var dels = []; for (var i = 1; i <= 130; i++) { var o = oldOrder(i); o.del = { t: Date.now() - i * 1000, by: 'Ana', why: 'Wrong order', mgr: 1 }; o.v = 2; dels.push(o); }
-  var bd = base(0); bd.marinabays_sales_v1 = { sales: dels }; bd.marinabays_shifts_v1 = { nextNo: 2, hist: [], cur: { id: 'shift-a', no: 1, openedAt: Date.now() - 60000, openedBy: 'Ana', startCash: 0, pos: 'POS 1' } };
+  var bd = base(0); bd.mbcpadilla_sales_v1 = { sales: dels }; bd.mbcpadilla_shifts_v1 = { nextNo: 2, hist: [], cur: { id: 'shift-a', no: 1, openedAt: Date.now() - 60000, openedBy: 'Ana', startCash: 0, pos: 'POS 1' } };
   dom = await K.open('apps/data/', { seed: bd, wait: 1200 }); w = dom.window; d = w.document; $ = function (id) { return d.getElementById(id); };
   ok(/130 items are deleted/.test($('delInfo').textContent) && $('delList').querySelectorAll('.prow.static').length === 50 && !!$('delList').querySelector('[data-more]'), 'paging: 130 deleted items show 50 and a Show 50 more button');
   K.click(w, $('delList').querySelector('[data-more]')); await sleep(60); ok($('delList').querySelectorAll('.prow.static').length === 100, 'paging: Show 50 more adds 50'); w.close();
   var lg = []; for (i = 1; i <= 120; i++) lg.push({ t: Date.now() - i * 1000, a: 'Delete order', d: 'P1-' + i, by: 'Ana' });
-  dom = await K.open('apps/settings/', { seed: { marinabays_audit_v1: lg }, wait: 1000 }); w = dom.window; d = w.document;
+  dom = await K.open('apps/settings/', { seed: { mbcpadilla_audit_v1: lg }, wait: 1000 }); w = dom.window; d = w.document;
   ok(d.getElementById('audit').querySelectorAll('.row.stack').length === 50 && !!d.querySelector('#audit [data-more]'), 'paging: the activity log shows 50 and a Show 50 more button');
   K.click(w, d.querySelector('#audit [data-more]')); await sleep(60); ok(d.getElementById('audit').querySelectorAll('.row.stack').length === 100, 'paging: the activity log shows 100 after one tap'); w.close();
   K.done();

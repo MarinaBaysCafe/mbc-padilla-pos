@@ -56,7 +56,7 @@ function tick() { return new Promise(function (r) { setImmediate(r); }); }
   ok(b.H.status().ready === false, 'a web address that is not a Google script /exec address is refused');
   b.H.configure({ url: URL_OK, token: '', on: true });
   ok(b.H.status().ready === false, 'no secret code means not ready');
-  ok(!/marinabays_/.test(Object.keys(b.ls._d).join(' ')), 'the address and code are kept under mbsheets_, outside the backup');
+  ok(!/mbcpadilla_/.test(Object.keys(b.ls._d).join(' ')), 'the address and code are kept under mbsheets_, outside the backup');
 
   /* ---- sending ---- */
   b = browser([sale('a', { t: NOW }), sale('old', { t: NOW - 10 * 86400000 })]); cfgOn(b);

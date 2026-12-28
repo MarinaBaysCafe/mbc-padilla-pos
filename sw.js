@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 Marina Bay's Cafe. All rights reserved. */
-var CACHE = 'mbc-v70';
+var CACHE = 'mbcpadilla-v82';
 /* Old page addresses (before the move into folders) and where they are now. Installed apps and bookmarks keep working. */
 var LEGACY = {
   "pos.html": "apps/pos/",
@@ -35,6 +35,10 @@ var FILES = [
   './apps/reports/',
   './apps/policies/',
   './shared/js/money.js',
+  './shared/js/cashcount.js',
+  './shared/js/branch-migrate.js',
+  './migrate.html',
+  './shared/js/errlog.js',
   './shared/js/vault.js',
   './shared/js/menu-snapshot.js',
   './apps/public-menu/',
@@ -138,7 +142,7 @@ self.addEventListener('install', function (e) {
 self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+      return Promise.all(keys.filter(function (k) { return k.indexOf('mbcpadilla-') === 0 && k !== CACHE; }).map(function (k) { return caches.delete(k); }));
     })
   );
   self.clients.claim();
@@ -156,11 +160,11 @@ self.addEventListener('fetch', function (e) {
   // only handle our own files and the Firebase library files; leave all Firebase network traffic alone
   if (u.origin !== self.location.origin && u.hostname !== 'www.gstatic.com') return;
   e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then(function (cached) {
+    caches.open(CACHE).then(function (own) { return own.match(e.request, { ignoreSearch: true }); }).then(function (cached) {
       var net = fetch(e.request).then(function (res) {
         if (res && res.ok) { var copy = res.clone(), key = (u.search && u.origin === self.location.origin) ? u.pathname : e.request; caches.open(CACHE).then(function (c) { c.put(key, copy); }); }
         return res;
-      }).catch(function () { return cached || (e.request.mode === 'navigate' ? caches.match('./apps/home/') : Response.error()); });
+      }).catch(function () { return cached || (e.request.mode === 'navigate' ? caches.open(CACHE).then(function (c) { return c.match('./apps/home/'); }) : Response.error()); });
       if (cached) { e.waitUntil(net.catch(function () {})); return cached; }
       return net;
     })

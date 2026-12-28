@@ -17,7 +17,7 @@ var RECIPES = { recipes: [
 function boot(pre, opt) {
   opt = opt || {}; if (!opt.keep) store = {}; failKey = null;
   ['MBCloud', 'MBProblems', 'MBBackup', 'MBData', 'MBVersion', 'MBGuard', 'MBPrinter', 'MBShift', 'MBStock', 'MBDailyInv', 'MBConfig'].forEach(function (k) { delete global[k]; });
-  if (!opt.keep) { store.marinabays_dailyinv_v1 = JSON.stringify(LISTS); store.marinabays_recipes_v1 = JSON.stringify(RECIPES); }
+  if (!opt.keep) { store.mbcpadilla_dailyinv_v1 = JSON.stringify(LISTS); store.mbcpadilla_recipes_v1 = JSON.stringify(RECIPES); }
   Object.keys(pre || {}).forEach(function (k) { store[k] = typeof pre[k] === 'string' ? pre[k] : JSON.stringify(pre[k]); });
   ['shared/js/menu-default.js', 'shared/js/inventory-default.js', 'shared/js/app-data.js', 'shared/js/daily-inv.js', 'shared/js/version.js', 'shared/js/problems.js', 'shared/js/shift-lib.js', 'shared/js/stock.js', 'shared/js/backup.js'].concat(opt.config ? ['shared/js/pos-config.js'] : []).forEach(function (f) { (0, eval)(src(f)); });
   return global.MBShift;
@@ -43,17 +43,17 @@ test('the stock an order uses comes from the recipe: item and size, any size, am
 test('no recipe, or a recipe with no stock item, goes to the No recipe list; broken recipes do not crash it', function () {
   boot(); var u = MBStock.usageFor([{ name: 'Tea', opt: 'Hot', itemId: 'i9', qty: 1 }, { name: 'Water', opt: '', itemId: 'i3', qty: 1 }, { name: 'Zero', itemId: 'i1', qty: 0 }]);
   eq(u.inv, {}); eq(u.nr, ['Tea|Hot', 'Water|']);
-  boot({ marinabays_recipes_v1: { recipes: [null, 5, { id: 'x', itemId: 'i1', ingredients: 'oops' }, { id: 'y', itemId: 'i1', size: '', ingredients: [null, { inv: 'bar|Milk', uses: 'abc' }, { inv: 'bar|Milk', uses: -1 }] }] } });
+  boot({ mbcpadilla_recipes_v1: { recipes: [null, 5, { id: 'x', itemId: 'i1', ingredients: 'oops' }, { id: 'y', itemId: 'i1', size: '', ingredients: [null, { inv: 'bar|Milk', uses: 'abc' }, { inv: 'bar|Milk', uses: -1 }] }] } });
   eq(MBStock.usageFor([LATTE]).inv, {}); eq(MBStock.usageFor([LATTE]).nr, ['Latte|16 oz']);
 });
 test('a sale carries its stock use and its missing recipe lines in the same record', function () {
   var S = boot(); S.start(0, 'Ana'); var a = sale(S, [LATTE, { name: 'Tea', opt: 'Hot', itemId: 'i9', price: 50, qty: 1, addons: [] }]);
   eq(a.inv, { 'bar|Milk': 0.2, 'bar|Beans': 1 }); eq(a.nr, ['Tea|Hot']);
-  eq(JSON.parse(store.marinabays_sales_v1).sales[0].inv, { 'bar|Milk': 0.2, 'bar|Beans': 1 }, 'saved in the order');
+  eq(JSON.parse(store.mbcpadilla_sales_v1).sales[0].inv, { 'bar|Milk': 0.2, 'bar|Beans': 1 }, 'saved in the order');
   eq(sale(S, [{ name: 'Water', itemId: 'i3', price: 10, qty: 1, addons: [] }]).inv, undefined, 'nothing used: no empty field');
 });
 test('selling works the same without the stock module or without recipes', function () {
-  var S = boot({ marinabays_recipes_v1: { recipes: [] } }); S.start(0, 'Ana'); var a = sale(S); eq(!!a, true); eq(a.inv, undefined); eq(a.nr, ['Latte|16 oz']);
+  var S = boot({ mbcpadilla_recipes_v1: { recipes: [] } }); S.start(0, 'Ana'); var a = sale(S); eq(!!a, true); eq(a.inv, undefined); eq(a.nr, ['Latte|16 oz']);
   delete global.MBStock; var b = S.makeSale([LATTE], { disc: 0, discs: [], splits: [{ id: 'cash', name: 'Cash', cash: true, amt: 999 }], type: 'dine' }); eq(b.inv, undefined);
 });
 
@@ -106,7 +106,7 @@ test('a retry or a double tap uses the stock once', function () {
   S.addSale(a); S.addSale(b); S.addSale(a); near(lvl('bar|Beans'), -1);
 });
 test('a sale that cannot be saved takes nothing off the stock', function () {
-  var S = boot(); S.start(0, 'Ana'); sale(S); failKey = 'marinabays_sales_v1'; var x = S.makeSale([LATTE], { disc: 0, discs: [], splits: [{ id: 'cash', name: 'Cash', cash: true, amt: 999 }], type: 'dine' }); eq(S.addSale(x), false); failKey = null; near(lvl('bar|Beans'), -1);
+  var S = boot(); S.start(0, 'Ana'); sale(S); failKey = 'mbcpadilla_sales_v1'; var x = S.makeSale([LATTE], { disc: 0, discs: [], splits: [{ id: 'cash', name: 'Cash', cash: true, amt: 999 }], type: 'dine' }); eq(S.addSale(x), false); failKey = null; near(lvl('bar|Beans'), -1);
 });
 
 /* ---------- warnings never block ---------- */
@@ -139,20 +139,20 @@ test('every add only adds: the count goes up by one, old events are unchanged, i
   boot(); var seen = {}, before = '';
   for (var i = 0; i < 60; i++) { var prev = MBStock.all(); var r = MBStock.add({ k: 'in', item: 'bar|Milk', q: i + 1 }); eq(r.ok, true); var now = MBStock.all(); eq(now.length, prev.length + 1);
     var byId = {}; now.forEach(function (e) { byId[e.id] = JSON.stringify(e); }); prev.forEach(function (e) { eq(byId[e.id], JSON.stringify(e), 'an old event is unchanged'); }); if (seen[r.event.id]) throw new Error('repeat id'); seen[r.event.id] = 1; }
-  before = store.marinabays_stockmv_v1; failKey = 'marinabays_stockmv_v1'; var f = MBStock.add({ k: 'in', item: 'bar|Milk', q: 1 }); failKey = null;
-  eq(f.ok, false); eq(/out of space/.test(f.error), true, f.error); eq(store.marinabays_stockmv_v1, before); eq(MBStock.all().length, 60);
+  before = store.mbcpadilla_stockmv_v1; failKey = 'mbcpadilla_stockmv_v1'; var f = MBStock.add({ k: 'in', item: 'bar|Milk', q: 1 }); failKey = null;
+  eq(f.ok, false); eq(/out of space/.test(f.error), true, f.error); eq(store.mbcpadilla_stockmv_v1, before); eq(MBStock.all().length, 60);
 });
 test('a movement is checked before it is saved: what happened, item, number, reason, and the other item for a transfer', function () {
   boot(); var bad = [{ k: 'x', item: 'bar|Milk', q: 1 }, { k: 'in', item: '', q: 1 }, { k: 'in', item: 'Milk', q: 1 }, { k: 'in', item: 'bar|Milk', q: 'abc' }, { k: 'in', item: 'bar|Milk', q: 0 }, { k: 'in', item: 'bar|Milk', q: -2 },
     { k: 'waste', item: 'bar|Milk', q: 1 }, { k: 'waste', item: 'bar|Milk', q: 1, why: '  ' }, { k: 'adj', item: 'bar|Milk', q: 0, why: 'Lost' }, { k: 'adj', item: 'bar|Milk', q: 1 },
     { k: 'transfer', item: 'bar|Milk', q: 1 }, { k: 'transfer', item: 'bar|Milk', to: 'bar|Milk', q: 1 }, { k: 'count', item: 'bar|Milk', q: -1 }, { k: 'in', item: 'bar|Milk', q: Infinity }];
   bad.forEach(function (b, i) { var r = MBStock.add(b); if (r.ok) throw new Error('accepted bad entry ' + i + ' ' + JSON.stringify(b)); if (!r.error) throw new Error('no message ' + i); });
-  eq(MBStock.all().length, 0); eq(store.marinabays_stockmv_v1, undefined, 'nothing was written');
+  eq(MBStock.all().length, 0); eq(store.mbcpadilla_stockmv_v1, undefined, 'nothing was written');
   eq(MBStock.add({ k: 'adj', item: 'bar|Milk', q: -2, why: 'Lost' }).ok, true, 'a minus adjustment is fine');
 });
 test('a broken saved log does not crash; events with no id are ignored', function () {
-  boot({ marinabays_stockmv_v1: '{oops' }); eq(MBStock.all(), []); eq(MBStock.add({ k: 'in', item: 'bar|Milk', q: 1 }).ok, true);
-  boot({ marinabays_stockmv_v1: { days: { '2026-12-01': [null, 5, { k: 'in' }, { id: 'a', t: 1, k: 'in', item: 'bar|Milk', q: 2 }], '2026-12-02': 'no' } } }); eq(MBStock.all().length, 1); near(lvl('bar|Milk'), 2);
+  boot({ mbcpadilla_stockmv_v1: '{oops' }); eq(MBStock.all(), []); eq(MBStock.add({ k: 'in', item: 'bar|Milk', q: 1 }).ok, true);
+  boot({ mbcpadilla_stockmv_v1: { days: { '2026-12-01': [null, 5, { k: 'in' }, { id: 'a', t: 1, k: 'in', item: 'bar|Milk', q: 2 }], '2026-12-02': 'no' } } }); eq(MBStock.all().length, 1); near(lvl('bar|Milk'), 2);
 });
 
 /* ---------- counts ---------- */
@@ -169,7 +169,7 @@ test('reason codes: a built in list, your own list, kept in the settings through
   boot(null, { config: true }); eq(MBStock.reasons('waste').indexOf('Spoiled') > -1 && MBStock.reasons('adj').indexOf('Count correction') > -1, true);
   eq(MBStock.setReasons('waste', ['Burnt', ' Dropped ', '', 'Burnt']), true); eq(MBStock.reasons('waste'), ['Burnt', 'Dropped', 'Burnt']);
   MBStock.setReasons('adj', []); eq(MBStock.reasons('adj').indexOf('Damaged') > -1, true, 'empty means the built in list');
-  eq(JSON.parse(store.marinabays_config_v1).stock.waste.indexOf('Burnt') > -1, true);
+  eq(JSON.parse(store.mbcpadilla_config_v1).stock.waste.indexOf('Burnt') > -1, true);
   boot(null, { keep: true, config: true }); eq(MBStock.reasons('waste').indexOf('Burnt') > -1, true, 'still there after a reload (the settings module does not drop it)');
   MBStock.setMin('bar|Milk', 3); MBConfig.save(); boot(null, { keep: true, config: true }); eq(MBStock.minOf('bar|Milk'), 3); eq(MBStock.reasons('waste').indexOf('Burnt') > -1, true, 'saving the other settings keeps the stock settings');
 });
@@ -188,7 +188,7 @@ test('the shift report names the stock used', function () {
 test('a restore adds the movements a backup has and never removes one', function () {
   boot(); MBStock.add({ k: 'in', item: 'bar|Milk', q: 1 }); MBStock.add({ k: 'in', item: 'bar|Milk', q: 2 }); var file = JSON.stringify(MBBackup.build());
   MBStock.add({ k: 'waste', item: 'bar|Milk', q: 1, why: 'Spilled' }); var all = MBStock.all().length;       // a newer movement made after the backup
-  var d = JSON.parse(store.marinabays_stockmv_v1); var day = Object.keys(d.days)[0]; d.days[day] = d.days[day].filter(function (e) { return e.q !== 1 || e.k !== 'in'; }); store.marinabays_stockmv_v1 = JSON.stringify(d);   // this phone lost one old event
+  var d = JSON.parse(store.mbcpadilla_stockmv_v1); var day = Object.keys(d.days)[0]; d.days[day] = d.days[day].filter(function (e) { return e.q !== 1 || e.k !== 'in'; }); store.mbcpadilla_stockmv_v1 = JSON.stringify(d);   // this phone lost one old event
   var c = MBBackup.check(file); eq(c.ok, true, c.error); var pv = MBBackup.preview(c); eq(pv.stock.add, 1, 'one movement will be added');
   eq(MBBackup.restore(c).ok, true); eq(MBStock.all().length, all, 'the lost one is back and the newer waste stays');
   eq(MBBackup.undoRestore().ok, true);
@@ -199,7 +199,7 @@ test('levels with 6,000 and 20,000 orders: how long it takes', function () {
   var S = boot(); S.start(0, 'Ana');
   [6000, 20000].forEach(function (N) {
     var list = []; for (var i = 0; i < N; i++) list.push({ id: 'sale-' + i, rno: 'P1-' + String(i + 1).padStart(6, '0'), t: Date.now() - (N - i) * 1000, shift: 1, n: i + 1, q: i + 1, lines: [{ name: 'Latte', opt: '16 oz', itemId: 'i1', price: 100, qty: 1, addons: [] }], gross: 100, disc: 0, net: 100, pay: 'cash', pays: [], discs: [], inv: { 'bar|Milk': 0.2, 'bar|Beans': 1 }, v: 1, u: 1, sv: 2 });
-    store.marinabays_sales_v1 = JSON.stringify({ sales: list }); var S2 = boot(null, { keep: true });
+    store.mbcpadilla_sales_v1 = JSON.stringify({ sales: list }); var S2 = boot(null, { keep: true });
     var t0 = process.hrtime.bigint(); var l = MBStock.levels(); var ms = Number(process.hrtime.bigint() - t0) / 1e6;
     t0 = process.hrtime.bigint(); MBStock.lowItems(); MBStock.noRecipe(); var ms2 = Number(process.hrtime.bigint() - t0) / 1e6;
     console.log('     ' + N + ' orders: levels ' + Math.round(ms) + ' ms, low and no recipe lists ' + Math.round(ms2) + ' ms');

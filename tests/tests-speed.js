@@ -19,7 +19,7 @@ function makeOrders(N) {
 }
 [6000, 20000].forEach(function (N) {
   store = {}; var orders = makeOrders(N), raw = JSON.stringify({ sales: orders });
-  store.marinabays_sales_v1 = raw; store.marinabays_shifts_v1 = JSON.stringify({ nextNo: 3, cur: { no: 2, openedAt: Date.now(), start: 500, openedBy: 'Ana', pos: 'POS 1', id: 'sh2' }, hist: [] });
+  store.mbcpadilla_sales_v1 = raw; store.mbcpadilla_shifts_v1 = JSON.stringify({ nextNo: 3, cur: { no: 2, openedAt: Date.now(), start: 500, openedBy: 'Ana', pos: 'POS 1', id: 'sh2' }, hist: [] });
   delete global.MBShift; delete global.MBProblems;
   ['menu-default.js', 'inventory-default.js', 'app-data.js', 'daily-inv.js'].concat(process.env.NOPROB ? [] : ['problems.js']).forEach(function (f) { (0, eval)(src(f)); });
   var load = ms(function () { (0, eval)(src('shift-lib.js')); }), S = global.MBShift, mb = raw.length / 1048576;

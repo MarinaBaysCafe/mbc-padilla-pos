@@ -13,8 +13,8 @@ async function until(f, ms) { var t = Date.now(); while (Date.now() - t < (ms ||
   ok(!S.hasManager() && !S.enabled(), 'fresh device: no lock PIN, no manager PIN');
   var code = await S.setPin('1234');
   ok(/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code), 'lock PIN set, a recovery code is returned');
-  var raw = w.localStorage.getItem('marinabays_security_v1');
-  ok(raw.indexOf('"1234"') < 0 && raw.indexOf(code) < 0, 'neither the PIN nor the recovery code is stored in plain text');
+  var raw = w.localStorage.getItem('mbcpadilla_security_v1');
+  ok(raw.indexOf('1234') < 0 && raw.indexOf(code) < 0, 'neither the PIN nor the recovery code is stored in plain text');
 
   var e1 = ''; try { await S.setManagerPin('5678', '0000'); } catch (e) { e1 = e.message; }
   ok(/lock PIN is not right/.test(e1) && !S.hasManager(), 'manager PIN: refused with a wrong lock PIN');
@@ -23,7 +23,7 @@ async function until(f, ms) { var t = Date.now(); while (Date.now() - t < (ms ||
   e1 = ''; try { await S.setManagerPin('12', '1234'); } catch (e) { e1 = e.message; }
   ok(/4 to 6 digits/.test(e1), 'manager PIN: 4 to 6 digits only');
   ok(await S.setManagerPin('5678', '1234') === true && S.hasManager(), 'manager PIN set with the lock PIN');
-  ok(w.localStorage.getItem('marinabays_security_v1').indexOf('"5678"') < 0, 'the manager PIN is not stored in plain text');
+  ok(w.localStorage.getItem('mbcpadilla_security_v1').indexOf('5678') < 0, 'the manager PIN is not stored in plain text');
   ok(await S.verifyManager('5678') && !(await S.verifyManager('1234')) && !(await S.verifyManager('0000')), 'verifyManager: only the manager PIN passes');
   ok(await S.verify('1234') && !(await S.verify('5678')), 'the lock PIN does not open the manager PIN, and the other way round');
   e1 = ''; try { await S.setManagerPin('9999', '1234'); } catch (e) { e1 = e.message; }

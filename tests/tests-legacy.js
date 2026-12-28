@@ -8,7 +8,7 @@ function test(n, f) { tests.push({ n: n, f: f }); }
 function loadSw() {
   var handlers = {}, SCOPE = 'https://cafe.github.io/shop/';
   var sb = { self: { addEventListener: function (t, f) { handlers[t] = f; }, location: { origin: 'https://cafe.github.io' }, registration: { scope: SCOPE }, skipWaiting: function () {}, clients: { claim: function () {} } },
-    URL: URL, Promise: Promise, caches: { match: function () { return Promise.resolve(undefined); }, open: function () { return Promise.resolve({ addAll: function () {}, put: function () {} }); }, keys: function () { return Promise.resolve([]); } },
+    URL: URL, Promise: Promise, caches: { match: function () { return Promise.resolve(undefined); }, open: function () { return Promise.resolve({ addAll: function () {}, put: function () {}, match: function () { return Promise.resolve(undefined); } }); }, keys: function () { return Promise.resolve([]); } },
     fetch: function () { return Promise.reject(new Error('offline')); }, Response: { redirect: function (u, s) { return { redirect: u, status: s }; }, error: function () { return { error: true }; } } };
   vm.createContext(sb); vm.runInContext(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), sb);
   return function nav(url, mode) { var out = { handled: false, value: null }; handlers.fetch({ request: { method: 'GET', url: url, mode: mode || 'navigate' }, respondWith: function (v) { out.handled = true; out.value = v; }, waitUntil: function () {} }); return out; };

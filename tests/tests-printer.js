@@ -18,7 +18,7 @@ var K = require('./jsdom-kit'), ok = K.ok;
   ok(d.getElementById('alignRow').style.display === '' && d.getElementById('fAlign').value === 'center', 'alignment: shown for the print dialog, centered by default');
   d.getElementById('fWidth').value = 'a4'; K.change(w, d.getElementById('fWidth'));
   K.click(w, d.getElementById('saveBtn')); await K.sleep(20);
-  var saved = JSON.parse(w.localStorage.getItem('marinabays_printers_v2')).printers[0];
+  var saved = JSON.parse(w.localStorage.getItem('mbcpadilla_printers_v2')).printers[0];
   ok(saved.width === 'a4' && saved.align === 'center', 'paper sizes: A4 and center are saved');
   // a thermal type cannot keep a page size
   K.click(w, d.querySelector('#plist button[data-id]')); await K.sleep(20);
@@ -27,7 +27,7 @@ var K = require('./jsdom-kit'), ok = K.ok;
   d.getElementById('fType').value = 'dialog'; K.change(w, d.getElementById('fType'));
   d.getElementById('fWidth').value = 'a5'; d.getElementById('fAlign').value = 'right'; K.change(w, d.getElementById('fAlign'));
   K.click(w, d.getElementById('saveBtn')); await K.sleep(20);
-  saved = JSON.parse(w.localStorage.getItem('marinabays_printers_v2')).printers[0];
+  saved = JSON.parse(w.localStorage.getItem('mbcpadilla_printers_v2')).printers[0];
   ok(saved.width === 'a5' && saved.align === 'right', 'alignment: right on A5 is saved');
   // what the print dialog gets
   async function html(pr) { var f0 = d.querySelectorAll('iframe').length; await P.test(pr); var fr = d.querySelectorAll('iframe'); return fr[fr.length - 1].contentDocument.documentElement.outerHTML; }

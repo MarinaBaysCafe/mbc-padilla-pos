@@ -38,14 +38,14 @@ function fakeP() {
 }
 
 /* ================= corrections ================= */
-test('there is no refund any more: the API is markCorrected, and an order cannot be corrected twice', function () {
-  var S = boot({ marinabays_menu_v1: MENU }); S.start(500, 'Ana'); var a = sellL(S, [latte()]);
-  eq(typeof S.refund, 'undefined'); eq(typeof S.refundPrompt, 'undefined'); eq(typeof S.markCorrected, 'function');
+test('a corrected order cannot be corrected twice, and old field names are not used', function () {
+  var S = boot({ mbcpadilla_menu_v1: MENU }); S.start(500, 'Ana'); var a = sellL(S, [latte()]);
+  eq(typeof S.refund, 'function'); eq(typeof S.markCorrected, 'function');
   eq(S.markCorrected(a.id), true); eq(S.markCorrected(a.id), false);
   var s = S.sales()[0]; eq([s.cor, !!s.corT, 'ref' in s, 'refT' in s], [1, true, false, false]);
 });
 test('a corrected order is left out of the sales totals, the drawer and the payment methods', function () {
-  var S = boot({ marinabays_menu_v1: MENU }); S.start(500, 'Ana');
+  var S = boot({ mbcpadilla_menu_v1: MENU }); S.start(500, 'Ana');
   var a = sellL(S, [latte()]), b = sellL(S, [croissant()]);
   S.markCorrected(a.id);
   var r = S.report(S.current());
@@ -56,7 +56,7 @@ test('a corrected order is left out of the sales totals, the drawer and the paym
   var d = S.day(S.phDate(Date.now())); eq([d.net, d.corrected, d.cash], [60, 100, 60]);
 });
 test('wrong payment method: recorded as e-wallet, really cash. Correct and re-record, and the drawer and e-wallet totals are right', function () {
-  var S = boot({ marinabays_menu_v1: MENU }); S.start(500, 'Ana');
+  var S = boot({ mbcpadilla_menu_v1: MENU }); S.start(500, 'Ana');
   var wrong = sellL(S, [latte()], 'ewallet');
   var before = S.report(S.current()); eq([before.ewallet, before.cash, before.expected], [100, 0, 500]);      // the drawer is 100 short of the truth
   var right = sellL(S, [latte()], 'cash'); right.fix = wrong.id;
@@ -66,36 +66,36 @@ test('wrong payment method: recorded as e-wallet, really cash. Correct and re-re
   eq(r.byMethod, [{ id: 'cash', name: 'Cash', amt: 100 }]);
 });
 test('wrong payment method the other way: recorded as cash, really e-wallet', function () {
-  var S = boot({ marinabays_menu_v1: MENU }); S.start(500, 'Ana');
+  var S = boot({ mbcpadilla_menu_v1: MENU }); S.start(500, 'Ana');
   var wrong = sellL(S, [latte()], 'cash'); sellL(S, [latte()], 'ewallet'); S.markCorrected(wrong.id);
   var r = S.report(S.current()); eq([r.net, r.cash, r.ewallet, r.expected], [100, 0, 100, 500]);
 });
 test('order changed: the corrected order does not count, the new one does', function () {
-  var S = boot({ marinabays_menu_v1: MENU }); S.start(0, 'Ana');
+  var S = boot({ mbcpadilla_menu_v1: MENU }); S.start(0, 'Ana');
   var a = sellL(S, [latte()]); sellL(S, [latte({ qty: 2 })]); S.markCorrected(a.id);
   var r = S.report(S.current()); eq([r.gross, r.corrected, r.net, r.expected], [300, 100, 200, 200]);
 });
 test('old data is migrated: ref, refT, refShift and refunds, cashRefunds get their new names, numbers stay, e-wallet reference numbers stay', function () {
-  var S = boot({ marinabays_sales_v1: { sales: [
+  var S = boot({ mbcpadilla_sales_v1: { sales: [
       { id: 'a', rno: '#1-1', t: 1000, shift: 1, n: 1, lines: [], gross: 100, disc: 0, net: 100, pay: 'cash', ca: 100, pays: [], ref: 1, refT: 2000, refShift: 2 },
       { id: 'b', rno: '#1-2', t: 1500, shift: 1, n: 2, lines: [], gross: 50, disc: 0, net: 50, pay: 'ewallet', ca: 0, pays: [{ id: 'gcash', name: 'GCash', amt: 50, ref: 'R9' }], ref: 0 } ] },
-    marinabays_shifts_v1: { nextNo: 3, cur: null, hist: [{ no: 1, startCash: 0, gross: 150, refunds: 100, cashRefunds: 100, net: 50, openedAt: 1 }] } });
+    mbcpadilla_shifts_v1: { nextNo: 3, cur: null, hist: [{ no: 1, startCash: 0, gross: 150, refunds: 100, cashRefunds: 100, net: 50, openedAt: 1 }] } });
   var a = S.sales()[0], b = S.sales()[1], h = S.shifts().hist[0];
   eq([a.cor, a.corT, a.corShift, 'ref' in a, 'refT' in a, 'refShift' in a], [1, 2000, 2, false, false, false]);
   eq([!!b.cor, 'ref' in b, b.pays[0].ref], [false, false, 'R9']);
   eq([h.corrected, h.cashCorrected, 'refunds' in h, 'cashRefunds' in h, h.net], [100, 100, false, false, 50]);
-  S.saveShifts(); yes(store.marinabays_shifts_v1.indexOf('refunds') < 0 && store.marinabays_shifts_v1.indexOf('cashRefunds') < 0, 'saved under the new names');
+  S.saveShifts(); yes(store.mbcpadilla_shifts_v1.indexOf('refunds') < 0 && store.mbcpadilla_shifts_v1.indexOf('cashRefunds') < 0, 'saved under the new names');
 });
 test('orders restored from the safety vault or another tab under the old names are renamed too', function () {
   var S = boot(); S.start(0, 'Ana');
   eq(S.restoreOrders([{ id: 'v1', rno: '#1-9', t: 5, shift: 1, n: 9, lines: [], gross: 10, disc: 0, net: 10, pay: 'cash', ca: 10, pays: [], ref: 1, refT: 9 }]), 1);
   var v = S.sales().filter(function (x) { return x.id === 'v1'; })[0]; eq([v.cor, v.corT, 'ref' in v], [1, 9, false]);
-  var other = JSON.parse(store.marinabays_sales_v1); other.sales.push({ id: 'o1', rno: '#2-1', t: 7, shift: 1, n: 3, lines: [], gross: 5, disc: 0, net: 5, pay: 'cash', ca: 5, pays: [], ref: 1, refT: 8 });
-  store.marinabays_sales_v1 = JSON.stringify(other); sellL(S, [latte()]);               // saving merges what the other tab wrote
+  var other = JSON.parse(store.mbcpadilla_sales_v1); other.sales.push({ id: 'o1', rno: '#2-1', t: 7, shift: 1, n: 3, lines: [], gross: 5, disc: 0, net: 5, pay: 'cash', ca: 5, pays: [], ref: 1, refT: 8 });
+  store.mbcpadilla_sales_v1 = JSON.stringify(other); sellL(S, [latte()]);               // saving merges what the other tab wrote
   var o = S.sales().filter(function (x) { return x.id === 'o1'; })[0]; eq([o && o.cor, o && 'ref' in o], [1, false]);
 });
 test('the printed receipt and report say Corrected, not Refund', function () {
-  var S = boot({ marinabays_menu_v1: MENU }); S.start(500, 'Ana'); var a = sellL(S, [latte()]); S.markCorrected(a.id);
+  var S = boot({ mbcpadilla_menu_v1: MENU }); S.start(500, 'Ana'); var a = sellL(S, [latte()]); S.markCorrected(a.id);
   var p = fakeP(); S.saleReceipt(p, S.sales()[0]);
   yes(p.out.indexOf('C:CORRECTED - NOT COUNTED') > -1, 'receipt says corrected'); yes(!/refund/i.test(p.out.join('\n')), 'no refund word');
   var q = fakeP(); S.reportReceipt(q, S.report(S.current())); var t = q.out.join('\n');
@@ -110,51 +110,51 @@ test('the correction box offers reasons, and can hide the cups and lids tick box
 test('an older menu is read without losing anything: the same sections, items, sizes, prices, group, lid; option groups start empty', function () {
   var old = { categories: [{ id: 'c1', name: 'Drinks', group: 'Drinks', sizes: ['16 oz'], lid: 'flat', note: 'n' }, { id: 'c2', name: 'Foods', group: 'Food', sizes: [], lid: 'none' }],
               items: [{ id: 'i1', cat: 'c1', name: 'Latte', options: [{ label: '16 oz', price: 120 }], best: true, soldOut: true }, { id: 'i2', cat: 'c2', name: 'Toast', desc: 'Butter', options: [{ label: 'Regular', price: 50 }] }] };
-  boot({ marinabays_menu_v1: JSON.parse(JSON.stringify(old)) });
+  boot({ mbcpadilla_menu_v1: JSON.parse(JSON.stringify(old)) });
   var m = global.MBData.getMenu();
   eq(m.categories.map(function (c) { return [c.id, c.name, c.group, c.sizes, c.lid, c.note || '', c.optionGroups]; }), [['c1', 'Drinks', 'Drinks', ['16 oz'], 'flat', 'n', []], ['c2', 'Foods', 'Food', [], 'none', '', []]]);
   eq(m.items.map(function (i) { return [i.id, i.cat, i.name, i.desc, i.options, !!i.best]; }), [['i1', 'c1', 'Latte', '', [{ label: '16 oz', price: 120 }], true], ['i2', 'c2', 'Toast', 'Butter', [{ label: 'Regular', price: 50 }], false]]);
-  eq(JSON.parse(store.marinabays_menu_v1), old);     // reading writes nothing, so a cashier phone never tries to save the menu
+  eq(JSON.parse(store.mbcpadilla_menu_v1), old);     // reading writes nothing, so a cashier phone never tries to save the menu
 });
 test('option groups: only groups with a name and a choice are offered, in the section they belong to', function () {
   var m = JSON.parse(JSON.stringify(MENU)); m.categories[0].optionGroups.push({ id: 'g3', name: '', choices: ['x'] }, { id: 'g4', name: 'Empty', choices: [] });
-  boot({ marinabays_menu_v1: m }); var D = global.MBData;
+  boot({ mbcpadilla_menu_v1: m }); var D = global.MBData;
   eq(D.optionGroupsFor('c1').map(function (g) { return g.name; }), ['Type', 'Sugar']); eq(D.optionGroupsFor('c2'), []); eq(D.optionGroupsFor('nope'), []);
 });
 test('the order line keeps the chosen options and the section name, and a rename or delete does not change old receipts', function () {
-  var S = boot({ marinabays_menu_v1: MENU }); S.start(0, 'Ana');
+  var S = boot({ mbcpadilla_menu_v1: MENU }); S.start(0, 'Ana');
   var s = sellL(S, [latte({ sel: [{ g: 'Type', v: 'Iced' }, { g: 'Sugar', v: 'Less' }] })]);
   eq([s.lines[0].cn, s.lines[0].sel], ['Coffee', [{ g: 'Type', v: 'Iced' }, { g: 'Sugar', v: 'Less' }]]);
   var p = fakeP(); S.saleReceipt(p, s); var t = p.out.join('\n'); yes(/T:  12 oz/.test(t) && /T:  Iced/.test(t) && /T:  Less/.test(t), 'choices print under the item: ' + t);
 });
 test('categories (Drinks, Food, Pastries...) are the user\'s own list: an older menu gets its list from the sections, in the order they first appear', function () {
-  boot({ marinabays_menu_v1: { categories: [{ id: 'a', name: 'Hot', group: 'Drinks' }, { id: 'b', name: 'Cakes', group: 'Pastries' }, { id: 'c', name: 'Iced', group: 'drinks' }, { id: 'd', name: 'Mains', group: 'Food' }, { id: 'e', name: 'Misc' }], items: [] } });
+  boot({ mbcpadilla_menu_v1: { categories: [{ id: 'a', name: 'Hot', group: 'Drinks' }, { id: 'b', name: 'Cakes', group: 'Pastries' }, { id: 'c', name: 'Iced', group: 'drinks' }, { id: 'd', name: 'Mains', group: 'Food' }, { id: 'e', name: 'Misc' }], items: [] } });
   eq(global.MBData.groupNames(), ['Drinks', 'Pastries', 'Food']);                 // same name in another case is one category; no category is not a category
 });
 test('the user can put the categories in any order, and a category with no sections is kept', function () {
-  boot({ marinabays_menu_v1: { categories: [{ id: 'a', name: 'Hot', group: 'Drinks' }, { id: 'd', name: 'Mains', group: 'Food' }], items: [], groups: ['Food', 'Pastries', 'Drinks'] } });
+  boot({ mbcpadilla_menu_v1: { categories: [{ id: 'a', name: 'Hot', group: 'Drinks' }, { id: 'd', name: 'Mains', group: 'Food' }], items: [], groups: ['Food', 'Pastries', 'Drinks'] } });
   eq(global.MBData.groupNames(), ['Food', 'Pastries', 'Drinks']);
 });
 test('lines group by CATEGORY (Drinks, Food...), in the category order, with no category last under Other', function () {
-  var S = boot({ marinabays_menu_v1: MENU });
+  var S = boot({ mbcpadilla_menu_v1: MENU });
   var extra = { name: 'Extra shot', opt: '', price: 30, qty: 1, addons: [], k: 'ex|g|a' };
   eq(S.groupLines([croissant(), extra, latte(), croissant()]).map(function (x) { return [x.name, x.ix]; }), [['Drinks', [2]], ['Food', [0, 3]], ['Other', [1]]]);
   var m = JSON.parse(JSON.stringify(MENU)); m.categories.push({ id: 'c3', name: 'Cakes', group: 'Pastries', sizes: [], lid: 'none' }); m.categories.push({ id: 'c4', name: 'Loose', group: '', sizes: [], lid: 'none' }); m.groups = ['Pastries', 'Drinks', 'Food'];
-  S = boot({ marinabays_menu_v1: m });
+  S = boot({ mbcpadilla_menu_v1: m });
   var cake = { name: 'Cake', opt: '', price: 90, qty: 1, addons: [], cat: 'c3', k: 'k' }, loose = { name: 'Thing', opt: '', price: 5, qty: 1, addons: [], cat: 'c4', k: 't' };
   eq(S.groupLines([loose, croissant(), latte(), cake]).map(function (x) { return x.name; }), ['Pastries', 'Drinks', 'Food', 'Other']);
   eq(S.groupLines([latte(), latte({ name: 'Mocha', itemId: 'i1', cat: 'c1' })]).map(function (x) { return [x.name, x.ix]; }), [['Drinks', [0, 1]]]);       // two sections of one category are one group
   eq(S.groupLines([]), []);
 });
 test('a deleted section or renamed category: the line keeps the category it was sold under', function () {
-  var S = boot({ marinabays_menu_v1: MENU });
+  var S = boot({ mbcpadilla_menu_v1: MENU });
   var g = S.groupLines([{ name: 'Old', cat: 'gone', cg: 'Retired', qty: 1, price: 1 }, latte(), { name: 'Old2', cat: 'gone2', qty: 1, price: 1 }]);
   eq(g.map(function (x) { return x.name; }), ['Drinks', 'Retired', 'Other']);
   S.start(0, 'Ana'); var sold = sellL(S, [latte()]); eq(sold.lines[0].cg, 'Drinks');
 });
 test('receipt: order, then Drinks, a dashed line, Food, a dashed line, Other... (a heading for each category, a dashed line between)', function () {
   var m = JSON.parse(JSON.stringify(MENU)); m.categories.push({ id: 'c3', name: 'Loose', group: '', sizes: [], lid: 'none' }); m.items.push({ id: 'i9', cat: 'c3', name: 'Thing', options: [{ label: 'x', price: 5 }] });
-  var S = boot({ marinabays_menu_v1: m }); S.start(0, 'Ana');
+  var S = boot({ mbcpadilla_menu_v1: m }); S.start(0, 'Ana');
   var thing = { name: 'Thing', opt: '', price: 5, qty: 1, addons: [], cat: 'c3', itemId: 'i9', k: 'i9|0||' };
   var sale = sellL(S, [thing, croissant(), latte()]); var p = fakeP(); S.saleReceipt(p, sale); var o = p.out;
   var iD = o.indexOf('T:DRINKS'), iF = o.indexOf('T:FOOD'), iO = o.indexOf('T:OTHER');
@@ -170,13 +170,13 @@ test('the Menu editor goes category, section, item: a category has a kind and a 
   yes(/id="addGrp"/.test(h) && /data-gup=/.test(h) && /data-gdn=/.test(h) && /id="gKind"/.test(h) && /id="gKitchen"/.test(h), 'categories with a kind, a kitchen switch, move up and down');
   yes(/if \(\(c\.group \|\| ''\)\.toLowerCase\(\) === gOld\.toLowerCase\(\)\) c\.group = nu/.test(h) && /D\.renameGroupInfo\(gOld, nu\)/.test(h), 'renaming a category renames it on its sections and keeps its kind');
   yes(/id="addCat"/.test(h) && /id="addItem"/.test(h) && /data-quick=/.test(h), 'a blank menu starts with a category, then sections, then items');
-  yes(/class="lidsel o-lid"/.test(h) && /id="aDest"/.test(h), 'each drink size picks a lid, an add-on group picks bar or kitchen');
+  yes(/id="iLid"/.test(h) && !/class="lidsel o-lid"/.test(h) && /id="aDest"/.test(h), 'each drink item picks one lid, an add-on group picks bar or kitchen');
   var cl = read('shared/js/cloud.js'); yes(/if \(Array\.isArray\(o\.groups\) && o\.groups\.length\) m\.groups = S\(o\.groups\)/.test(cl) && /groups: jparse\(m\.groups\)/.test(cl) && /m\.ginfo = S\(o\.groupInfo\)/.test(cl) && /groupInfo: jparse\(m\.ginfo\)/.test(cl), 'the category list and what each is for sync with the menu');
 });
 test('a category kind decides drink and kitchen, not its name; old menus keep working', function () {
   var m = JSON.parse(JSON.stringify(MENU));
   m.categories.push({ id: 'c5', name: 'Bakes', group: 'Pastries', sizes: [], lid: 'none' }); m.items.push({ id: 'i5', cat: 'c5', name: 'Muffin', options: [{ label: 'Regular', price: 50 }] });
-  var S = boot({ marinabays_menu_v1: m }), D = global.MBData, muffin = { name: 'Muffin', opt: '', price: 50, qty: 1, addons: [], cat: 'c5', itemId: 'i5', k: 'i5|0||' };
+  var S = boot({ mbcpadilla_menu_v1: m }), D = global.MBData, muffin = { name: 'Muffin', opt: '', price: 50, qty: 1, addons: [], cat: 'c5', itemId: 'i5', k: 'i5|0||' };
   eq([D.groupInfo('Drinks').kind, D.groupInfo('Food').kind, D.groupInfo('Food').kitchen, D.groupInfo('Pastries').kind, D.groupInfo('Pastries').kitchen], ['drink', 'food', true, 'other', false]);   // an old menu is read by name
   eq([S.isFood(muffin), S.isDrink(muffin), S.isFood(croissant()), S.isDrink(latte())], [false, false, true, true]);
   D.setGroupInfo('Pastries', 'other', true); eq(S.isFood(muffin), true);      // the kitchen switch makes pastries go to the kitchen
@@ -184,53 +184,71 @@ test('a category kind decides drink and kitchen, not its name; old menus keep wo
   D.setGroupInfo('Bar snacks', 'drink', false); eq(D.groupInfo('bar snacks').kind, 'drink');
   D.renameGroupInfo('Bar snacks', 'Cold bar'); eq([D.groupInfo('Cold bar').kind, D.groupInfo('Bar snacks').kind], ['drink', 'other']);
   var m2 = JSON.parse(JSON.stringify(MENU)); m2.groupInfo = { drinks: { kind: 'bogus', kitchen: 'x' } };
-  boot({ marinabays_menu_v1: m2 }); eq(global.MBData.groupInfo('Drinks'), { kind: 'drink', kitchen: false });   // bad saved values fall back
+  boot({ mbcpadilla_menu_v1: m2 }); eq(global.MBData.groupInfo('Drinks'), { kind: 'drink', kitchen: false });   // bad saved values fall back
 });
 test('an add-on group can be set to Kitchen or Bar; Auto follows its sections', function () {
   var m = JSON.parse(JSON.stringify(MENU));
   m.addonGroups = [{ id: 'g9', name: 'Rice', cats: ['c1', 'c2'], items: [{ id: 'x1', name: 'Extra rice', price: 20 }], dest: 'kitchen' }, { id: 'g8', name: 'Shots', cats: ['c2'], items: [{ id: 'x2', name: 'Extra shot', price: 30 }], dest: 'bar' }, { id: 'g7', name: 'Sauce', cats: ['c2'], items: [{ id: 'x3', name: 'Extra sauce', price: 10 }] }];
-  var S = boot({ marinabays_menu_v1: m }); function ex(n) { return { name: n, opt: '', price: 1, qty: 1, addons: [], k: 'ex|g|a' }; }
+  var S = boot({ mbcpadilla_menu_v1: m }); function ex(n) { return { name: n, opt: '', price: 1, qty: 1, addons: [], k: 'ex|g|a' }; }
   eq([S.isFood(ex('Extra rice')), S.isFood(ex('Extra shot')), S.isFood(ex('Extra sauce'))], [true, false, true]);
   eq(global.MBData.getMenu().addonGroups.map(function (g) { return g.dest; }), ['kitchen', 'bar', 'auto']);
 });
 test('a size can name its own lid; without one the old rule stays', function () {
   var m = JSON.parse(JSON.stringify(MENU));
   m.items[0].options = [{ label: '12 oz hot', price: 90 }, { label: '16 oz iced', price: 110, lid: 'dome' }, { label: '12 oz hot', price: 95, lid: 'none' }, { label: '16 oz iced', price: 120, lid: 'black' }];
-  var S = boot({ marinabays_menu_v1: m }); S.start(0, 'Ana');
+  var S = boot({ mbcpadilla_menu_v1: m }); S.start(0, 'Ana');
   function line(i) { return latte({ opt: m.items[0].options[i].label, price: m.items[0].options[i].price, optIdx: i, k: 'i1|' + i + '||' }); }
   var s = sellL(S, [line(0), line(1), line(2), line(3)]);
   eq(s.lines.map(function (l) { return l.lid; }), ['Black lids', 'Dome lids', null, 'Black lids']);
   eq(s.lines.map(function (l) { return l.cup; }), ['12oz double wall', '16oz dabba', '12oz double wall', '16oz dabba']);
 });
 
+test('an item can name its lid and then it wins; without one the size lid and the old rule stay', function () {
+  var m = JSON.parse(JSON.stringify(MENU));
+  m.items[0].options = [{ label: '12 oz hot', price: 90 }, { label: '16 oz iced', price: 110, lid: 'dome' }, { label: '16 oz iced', price: 120 }, { label: 'Regular', price: 50 }];
+  function lids(itemLid) {
+    if (itemLid === undefined) delete m.items[0].lid; else m.items[0].lid = itemLid;
+    var S = boot({ mbcpadilla_menu_v1: m }); S.start(0, 'Ana');
+    function line(i) { return latte({ opt: m.items[0].options[i].label, price: m.items[0].options[i].price, optIdx: i, k: 'i1|' + i + '||' }); }
+    return sellL(S, [line(0), line(1), line(2), line(3)]).lines.map(function (l) { return l.lid; });
+  }
+  eq(lids(undefined), ['Black lids', 'Dome lids', 'Flat lids', null]);              // an older menu: nothing changes
+  eq(lids(''), ['Black lids', 'Dome lids', 'Flat lids', null]);                      // Automatic
+  eq(lids('flat'), ['Flat lids', 'Flat lids', 'Flat lids', null]);                   // the item wins over hot means black and over the size lid
+  eq(lids('dome'), ['Dome lids', 'Dome lids', 'Dome lids', null]);
+  eq(lids('black'), ['Black lids', 'Black lids', 'Black lids', null]);
+  eq(lids('none'), [null, null, null, null]);                                        // no lid at all, even where a size named one
+  eq(lids('constructor'), ['Black lids', 'Dome lids', 'Flat lids', null]);          // a damaged value is ignored, not trusted
+});
+
 /* ================= out of stock ================= */
 test('out of stock: marking, unmarking, counting, and it survives a restart (a new session)', function () {
-  boot({ marinabays_menu_v1: MENU }); var D = global.MBData, it = D.item('i1');
+  boot({ mbcpadilla_menu_v1: MENU }); var D = global.MBData, it = D.item('i1');
   eq([D.isOut(it), D.outCount()], [false, 0]);
   eq(D.setOut('i1', true), true); eq([D.isOut(it), D.outCount()], [true, 1]);
   boot(null, true); D = global.MBData; eq([D.isOut(D.item('i1')), D.outCount()], [true, 1]);
   D.setOut('i1', false); boot(null, true); eq(global.MBData.isOut(global.MBData.item('i1')), false);
 });
 test('out of stock is kept apart from the menu: switching it does not write the menu (cashiers cannot save the menu)', function () {
-  boot({ marinabays_menu_v1: MENU }); var before = store.marinabays_menu_v1; global.MBData.setOut('i2', true);
-  eq(store.marinabays_menu_v1, before); yes(/"i2":\{"o":1,"t":\d+\}/.test(store.marinabays_avail_v1), 'one small record per item');
+  boot({ mbcpadilla_menu_v1: MENU }); var before = store.mbcpadilla_menu_v1; global.MBData.setOut('i2', true);
+  eq(store.mbcpadilla_menu_v1, before); yes(/"i2":\{"o":1,"t":\d+\}/.test(store.mbcpadilla_avail_v1), 'one small record per item');
 });
 test('the old Sold out box still counts until somebody switches the item here; the newest record wins', function () {
-  var m = JSON.parse(JSON.stringify(MENU)); m.items[0].soldOut = true; boot({ marinabays_menu_v1: m }); var D = global.MBData;
+  var m = JSON.parse(JSON.stringify(MENU)); m.items[0].soldOut = true; boot({ mbcpadilla_menu_v1: m }); var D = global.MBData;
   eq(D.isOut(D.item('i1')), true); D.setOut('i1', false); eq(D.isOut(D.item('i1')), false);
 });
 test('two tabs marking different items do not undo each other', function () {
-  boot({ marinabays_menu_v1: MENU }); var D = global.MBData;
-  store.marinabays_avail_v1 = JSON.stringify({ i2: { o: 1, t: 5 } });               // another tab saved this
+  boot({ mbcpadilla_menu_v1: MENU }); var D = global.MBData;
+  store.mbcpadilla_avail_v1 = JSON.stringify({ i2: { o: 1, t: 5 } });               // another tab saved this
   D.setOut('i1', true); eq([D.isOut(D.item('i1')), D.isOut(D.item('i2'))], [true, true]);
 });
 test('a failed save is reported and changes nothing', function () {
-  boot({ marinabays_menu_v1: MENU }); var D = global.MBData, set = localStorage.setItem;
+  boot({ mbcpadilla_menu_v1: MENU }); var D = global.MBData, set = localStorage.setItem;
   localStorage.setItem = function () { throw new Error('QuotaExceededError'); };
   eq(D.setOut('i1', true), false); localStorage.setItem = set; eq(D.isOut(D.item('i1')), false);
 });
 test('the public menu snapshot marks out of stock items from the same list', function () {
-  boot({ marinabays_menu_v1: MENU }); global.MBData.setOut('i2', true);
+  boot({ mbcpadilla_menu_v1: MENU }); global.MBData.setOut('i2', true);
   var snap = (0, eval)('(function(){' + read('shared/js/menu-snapshot.js') + '; return window.MBMenuSnapshot || window.MBSnapshot; })()');
   if (!snap || !snap.build) return;     // the file exposes a different name here; the wiring is checked below
   var s = snap.build(global.MBData.getMenu(), {}); var items = []; s.cats.forEach(function (c) { c.i.forEach(function (i) { items.push(i); }); });
@@ -240,7 +258,7 @@ test('the public menu snapshot marks out of stock items from the same list', fun
 /* ================= the files are wired up ================= */
 test('cloud sync: the out of stock list is its own list that cashiers may write, and the menu is not', function () {
   var cloud = read('shared/js/cloud.js'), rules = read('firestore.rules');
-  yes(/key: 'marinabays_avail_v1', coll: 'sync_avail'/.test(cloud), 'cloud.js list');
+  yes(/key: 'mbcpadilla_avail_v1', coll: 'sync_avail'/.test(cloud), 'cloud.js list');
   var names = /function names\(\) \{\s*return \[([^\]]*)\]/.exec(rules)[1], cw = /function cashierWrites\(\) \{\s*return \[([^\]]*)\]/.exec(rules)[1];
   yes(/sync_avail/.test(names) && /sync_avail/.test(cw), 'rules: listed and writable by cashiers'); yes(/sync_menu/.test(names) && !/sync_menu/.test(cw), 'rules: the menu is still manager only');
   yes(/data-uses="[^"]*avail/.test(read('apps/pos/index.html')), 'the POS is told when it changes');
@@ -260,14 +278,11 @@ test('POS: option choices are in the item sheet, the editor, the cart and the ba
   yes(/S\.groupLines\(cart\)/.test(h) && !/S\.isDrink\(l\) \? drinkIx/.test(h), 'cart grouped by section, not Food and Drinks');
   yes(/ogFields\(it, defaultOg\(it\)\)/.test(h), 'barcode adds the first choices');
 });
-test('no page, script or printout still says Refund (only the migration notes, payment reference numbers and the refund POLICY text keep the word)', function () {
-  var bad = [];
-  function scan(dir) { fs.readdirSync(path.join(ROOT, dir)).forEach(function (f) {
-    var rel = dir + '/' + f, st = fs.statSync(path.join(ROOT, rel)); if (st.isDirectory()) { if (!/node_modules|tests|docs/.test(f)) scan(rel); return; }
-    if (!/\.(html|js)$/.test(f)) return;
-    read(rel).split('\n').forEach(function (l, i) { if (/refund/i.test(l) && !/migrat|renamed|old names|Refunds are now|ref -> cor|cashRefunds ->|'refunds' in h|'cashRefunds' in h/i.test(l) && !/polic|polRefund|Refunds and changes|#refund|'refund'|refund:|terms, refunds|Refunds<\/a>/i.test(l)) bad.push(rel + ':' + (i + 1)); });
-  }); }
-  scan('apps'); scan('shared'); eq(bad, []);
+test('a refund is left out of net sales, comes out of the drawer and is shown apart from corrections', function () {
+  var S = boot({ mbcpadilla_menu_v1: MENU }); S.start(500, 'Ana'); var a = sellL(S, [latte()]);
+  eq(S.markCorrected(a.id, false, false, true), true);
+  var r = S.report(S.current());
+  eq([r.net, r.refunded, r.cashRefunded, r.expected], [0, a.net, a.net, 500]);
 });
 test('the Menu editor can reorder items and edit option groups, and its Out of stock box uses the same list', function () {
   var h = read('apps/menu/index.html');

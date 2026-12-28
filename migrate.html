@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MBC Padilla: saved data</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 26rem; margin: 2rem auto; padding: 0 1rem; }
+  button { display: block; width: 100%; padding: .9rem; margin-top: .75rem; font: inherit; }
+</style>
+</head>
+<body>
+<h1>Saved data found</h1>
+<p>Import it <b>only if this device has been used for the Padilla branch</b>. Close other tabs of this app first.</p>
+<button id="import">Import Padilla data</button>
+<button id="fresh">It is from another branch: start empty</button>
+<p id="msg" role="status"></p>
+<script>
+(function () {
+  var OLD = 'marinabays_', NEW = 'mbcpadilla_';
+  var DBS = [['mbc-orders', 'mbcpadilla-orders'], ['mbc_vault', 'mbcpadilla_vault']];
+  var msg = document.getElementById('msg');
+
+  function keys(prefix) {
+    var out = [];
+    for (var i = 0; i < localStorage.length; i++) if (localStorage.key(i).indexOf(prefix) === 0) out.push(localStorage.key(i));
+    return out;
+  }
+  function req(r) { return new Promise(function (res, rej) { r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
+  function done(tx) { return new Promise(function (res, rej) { tx.oncomplete = res; tx.onabort = tx.onerror = function () { rej(tx.error); }; }); }
+
+  // resolves null when the old database does not exist (and does not create it)
+  function openOld(name) {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open(name), missing = false;
+      r.onupgradeneeded = function () { missing = true; r.transaction.abort(); };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function (e) { e.preventDefault(); if (missing) res(null); else rej(r.error); };
+    });
+  }
+  async function copyDb(from, to) {
+    var src = await openOld(from);
+    if (!src) return;
+    var names = Array.from(src.objectStoreNames);
+    var open = indexedDB.open(to, src.version);
+    open.onupgradeneeded = function () {
+      names.forEach(function (n) {
+        if (!open.result.objectStoreNames.contains(n)) open.result.createObjectStore(n, { keyPath: src.transaction(n).objectStore(n).keyPath });
+      });
+    };
+    var dst = await req(open);
+    for (var n of names) {
+      var rows = await req(src.transaction(n).objectStore(n).getAll());
+      var tx = dst.transaction(n, 'readwrite'), store = tx.objectStore(n);
+      store.clear();
+      rows.forEach(function (row) { store.put(row); });
+      await done(tx);
+    }
+    src.close(); dst.close();
+  }
+  function copyKeys() {
+    keys(NEW).forEach(function (k) { localStorage.removeItem(k); });
+    keys(OLD).forEach(function (k) {
+      var target = NEW + k.slice(OLD.length), value = localStorage.getItem(k);
+      try { localStorage.setItem(target, value); }
+      catch (e) {
+        // storage is too full for two copies: move this one instead
+        localStorage.removeItem(k);
+        try { localStorage.setItem(target, value); }
+        catch (e2) { localStorage.setItem(k, value); throw e2; }
+      }
+    });
+  }
+  function finish(how) {
+    localStorage.setItem('mbcpadilla.migrated', how);
+    var back = new URLSearchParams(location.search).get('back') || '';
+    var root = location.pathname.replace(/[^/]*$/, '');
+    var url = new URL(back || root + 'apps/home/', location.href);
+    location.replace(url.origin === location.origin && url.pathname.indexOf(root) === 0 ? url.href : root + 'apps/home/');
+  }
+
+  document.getElementById('fresh').onclick = function () { finish('fresh'); };
+  document.getElementById('import').onclick = async function () {
+    var buttons = document.querySelectorAll('button');
+    buttons.forEach(function (b) { b.disabled = true; });
+    msg.textContent = 'Importing…';
+    try {
+      // databases first: if they fail, nothing in localStorage has changed
+      if (window.indexedDB) for (var pair of DBS) await copyDb(pair[0], pair[1]);
+      copyKeys();
+      finish('imported');
+    } catch (e) {
+      msg.textContent = 'Import failed, do not use the app yet. ' + (e && e.message || e);
+      buttons[0].disabled = false;
+    }
+  };
+})();
+</script>
+</body>
+</html>

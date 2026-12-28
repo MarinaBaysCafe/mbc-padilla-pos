@@ -40,12 +40,12 @@ test('browser storage cleared: the vault still has the orders and restore puts t
   store = {};                                                  // localStorage wiped by the browser
   var S2 = boot(true); eq(ids(S2), []);
   var miss = await MBVault.missing(ids(S2)); eq(miss.map(function (x) { return x.id; }), [a.id, b.id]);
-  eq(S2.restoreOrders(miss), 2); eq(ids(S2), [a.id, b.id]); eq(JSON.parse(store.marinabays_sales_v1).sales.length, 2);
+  eq(S2.restoreOrders(miss), 2); eq(ids(S2), [a.id, b.id]); eq(JSON.parse(store.mbcpadilla_sales_v1).sales.length, 2);
   eq(S2.restoreOrders(miss), 0);                               // a second press adds nothing
 });
 test('storage full: the sale is refused as before, but the vault keeps it', async function () {
   var S = boot(); S.start(500, 'Ana'); sell(S); await MBVault.idle();
-  failKey = 'marinabays_sales_v1'; var s = S.makeSale([line], { disc: 0, discs: [], splits: [{ id: 'cash', name: 'Cash', cash: true, amt: 100 }], type: 'dine' });
+  failKey = 'mbcpadilla_sales_v1'; var s = S.makeSale([line], { disc: 0, discs: [], splits: [{ id: 'cash', name: 'Cash', cash: true, amt: 100 }], type: 'dine' });
   eq(S.addSale(s), false); eq(ids(S).length, 1); await MBVault.idle();
   var miss = await MBVault.missing(ids(S)); eq(miss.map(function (x) { return x.id; }), [s.id]);
   eq(typeof (await MBVault.liveFailedAt()), 'number'); eq((await MBVault.liveFailedAt()) > 0, true);

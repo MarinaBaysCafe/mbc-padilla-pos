@@ -1,10 +1,10 @@
 /* Copyright (c) 2026 Marina Bay's Cafe. All rights reserved. */
 /* Settings page in jsdom: edits save, reload shows them, reset and undo work, the activity log lists entries. Needs jsdom. */
 var K = require('./jsdom-kit'), ok = K.ok;
-function saved(w) { return JSON.parse(w.localStorage.getItem('marinabays_config_v1')); }
+function saved(w) { return JSON.parse(w.localStorage.getItem('mbcpadilla_config_v1')); }
 (async function () {
   await K.start();
-  var dom = await K.open('apps/settings/', { seed: { marinabays_config_v1: require('./fixtures').config() }, wait: 1500 }), w = dom.window, d = w.document, g;
+  var dom = await K.open('apps/settings/', { seed: { mbcpadilla_config_v1: require('./fixtures').config() }, wait: 1500 }), w = dom.window, d = w.document, g;
   ok(dom.errors.length === 0, 'settings loads with no script errors (' + dom.errors.join('|') + ')');
   ok(d.querySelectorAll('#methods input').length === 2 && d.querySelector('#methods input').disabled, 'default methods listed, Cash is locked');
   // methods
@@ -39,8 +39,8 @@ function saved(w) { return JSON.parse(w.localStorage.getItem('marinabays_config_
   ok(saved(w).tags.ask === false, 'beeper and table: the pop-up can be turned off');
   ta.checked = true; ta.dispatchEvent(new w.Event('input', { bubbles: true }));
   // reload shows everything
-  var snap = w.localStorage.getItem('marinabays_config_v1'); w.close();
-  dom = await K.open('apps/settings/', { seed: { 'marinabays_config_v1': snap } }); w = dom.window; d = w.document; g = saved(w);
+  var snap = w.localStorage.getItem('mbcpadilla_config_v1'); w.close();
+  dom = await K.open('apps/settings/', { seed: { 'mbcpadilla_config_v1': snap } }); w = dom.window; d = w.document; g = saved(w);
   ok(d.getElementById('auto').checked === false && d.getElementById('vatReg').checked && d.getElementById('dStack').checked && d.getElementById('dLimit').value === '25', 'after reload the switches show what was saved');
   ok(/GCash/.test(d.getElementById('methods').innerHTML) && /tray/.test(d.getElementById('units').innerHTML) && /Staff/.test(d.getElementById('discs').innerHTML), 'after reload method, unit and discount are listed');
   // reset and undo
@@ -48,16 +48,16 @@ function saved(w) { return JSON.parse(w.localStorage.getItem('marinabays_config_
   ok(g.methods.length === 1 && g.methods[0].id === 'cash' && g.autoPrint === true && g.vatRegistered === false, 'reset goes back to defaults');
   K.click(w, d.getElementById('undo')); g = saved(w);
   ok(g.methods.length === 3 && g.vatRegistered === true && g.autoPrint === false, 'undo brings the old settings back');
-  var asked = dom.asked.length; w.localStorage.removeItem('marinabays_config_v1_backup'); K.click(w, d.getElementById('undo'));
+  var asked = dom.asked.length; w.localStorage.removeItem('mbcpadilla_config_v1_backup'); K.click(w, d.getElementById('undo'));
   ok(dom.asked.length === asked + 1 && /Nothing to undo/.test(dom.asked[dom.asked.length - 1]), 'undo with nothing to undo says so');
   // reset must not touch other data
-  w.localStorage.setItem('marinabays_sales_v1', '{"sales":[1]}'); K.click(w, d.getElementById('reset'));
-  ok(w.localStorage.getItem('marinabays_sales_v1') === '{"sales":[1]}', 'reset leaves sales alone');
+  w.localStorage.setItem('mbcpadilla_sales_v1', '{"sales":[1]}'); K.click(w, d.getElementById('reset'));
+  ok(w.localStorage.getItem('mbcpadilla_sales_v1') === '{"sales":[1]}', 'reset leaves sales alone');
   // names with markup are shown as text
-  w.close(); dom = await K.open('apps/settings/', { seed: { 'marinabays_config_v1': { methods: [{ id: 'cash', name: 'Cash', cash: true }, { id: 'x', name: '"><img src=x onerror=window.__p=1>', cash: false }] } } });
+  w.close(); dom = await K.open('apps/settings/', { seed: { 'mbcpadilla_config_v1': { methods: [{ id: 'cash', name: 'Cash', cash: true }, { id: 'x', name: '"><img src=x onerror=window.__p=1>', cash: false }] } } });
   ok(!dom.window.__p && dom.window.document.querySelectorAll('#methods img').length === 0, 'a method name with markup stays text');
   // activity log
-  w.close(); dom = await K.open('apps/settings/', { seed: { 'marinabays_audit_v1': [{ t: Date.now(), a: 'Corrected', d: '#1-1 · ₱120', by: '<b>Ana</b>', pos: 'POS 1', why: 'wrong' }] } });
+  w.close(); dom = await K.open('apps/settings/', { seed: { 'mbcpadilla_audit_v1': [{ t: Date.now(), a: 'Corrected', d: '#1-1 · ₱120', by: '<b>Ana</b>', pos: 'POS 1', why: 'wrong' }] } });
   ok(/Corrected/.test(dom.window.document.getElementById('audit').textContent) && dom.window.document.querySelectorAll('#audit b').length === 1, 'activity log lists entries and escapes the cashier name');
   K.done();
 })().catch(function (e) { console.log('CRASH ' + (e && e.stack || e)); process.exit(1); });

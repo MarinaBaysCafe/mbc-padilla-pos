@@ -22,7 +22,7 @@ var R = function () { return global.MBReports; };
 // an order on a given Manila date and time (hh:mm)
 function at(date, hm) { var p = hm.split(':'); return Date.parse(date + 'T' + hm + ':00+08:00'); }
 function ord(id, o) { var net = o.net != null ? o.net : (o.gross - (o.disc || 0)); return Object.assign({ id: id, rno: 'P1-' + String(id.replace(/\D/g, '') || 1).padStart(6, '0'), t: at('2026-12-10', '10:00'), shift: 1, n: 1, emp: 'Ana', lines: [{ name: 'Latte', opt: '16 oz', itemId: 'i1', price: o.gross, qty: 1, addons: [] }], gross: o.gross, disc: o.disc || 0, net: net, pay: 'cash', pays: [], discs: [], v: 1, u: 1, sv: 2 }, o.x || {}); }
-function seed(orders, extra) { return Object.assign({ marinabays_sales_v1: { sales: orders }, marinabays_shifts_v1: { nextNo: 2, hist: [], cur: { id: 'shift-a', no: 1, openedAt: at('2026-12-10', '08:00'), openedBy: 'Ana', startCash: 500, pos: 'POS 1' } } }, extra || {}); }
+function seed(orders, extra) { return Object.assign({ mbcpadilla_sales_v1: { sales: orders }, mbcpadilla_shifts_v1: { nextNo: 2, hist: [], cur: { id: 'shift-a', no: 1, openedAt: at('2026-12-10', '08:00'), openedBy: 'Ana', startCash: 500, pos: 'POS 1' } } }, extra || {}); }
 function M() { return global.MBMoney; }
 
 /* ---------- items sold ---------- */
@@ -90,14 +90,14 @@ test('discount and void report: by type and employee, deleted orders with who, w
 /* ---------- margin ---------- */
 test('margin: uses the cost saved with the order, estimates old orders from today\'s recipe, and lists items sold with no cost', function () {
   var recipes = { recipes: [{ id: 'r1', name: 'Latte', itemId: 'i1', size: '', ingredients: [{ n: 'Milk', c: '10.50' }, { n: 'Beans', c: '5' }] }] };
-  boot(seed([ord('m1', { gross: 100, x: { cost: 15.5, vat: { pct: 12, sales: 89.29, amt: 10.71, exempt: 0 } } }), ord('m2', { gross: 100 }), ord('m3', { gross: 40, x: { lines: [{ name: 'Tea', opt: '', itemId: 'i9', price: 40, qty: 1, addons: [] }], cost: undefined, nc: ['Tea|'] } })], { marinabays_recipes_v1: recipes }));
+  boot(seed([ord('m1', { gross: 100, x: { cost: 15.5, vat: { pct: 12, sales: 89.29, amt: 10.71, exempt: 0 } } }), ord('m2', { gross: 100 }), ord('m3', { gross: 40, x: { lines: [{ name: 'Tea', opt: '', itemId: 'i9', price: 40, qty: 1, addons: [] }], cost: undefined, nc: ['Tea|'] } })], { mbcpadilla_recipes_v1: recipes }));
   var m = R().margin('2026-12-10', '2026-12-10');
   eq([m.sales, m.vat, m.cogs], [10000 - 1071 + 10000 + 4000, 1071, 1550 + 1550], 'cost 15.50 saved, 15.50 estimated, nothing for the Tea'); eq(m.estimated, 2, 'the order with no saved cost and the Tea order'); eq(m.margin, m.sales - m.cogs);
   eq(m.noCost.map(function (x) { return x.name; }), ['Tea']); var tea = m.rows.filter(function (x) { return x.name === 'Tea'; })[0]; eq(tea.missing, 1);
   eq(R().marginCsv(m).split('\r\n')[0].indexOf('Item,Quantity,Sales') === 0, true);
 });
 test('a sale stores its cost from the recipe, in the same record', function () {
-  var S = boot({ marinabays_recipes_v1: { recipes: [{ id: 'r1', name: 'Latte', itemId: 'i1', size: '', ingredients: [{ n: 'Milk', c: '10.50', inv: 'bar|Milk', uses: 1 }, { n: 'Beans', c: 5 }] }] } }); S.start(0, 'Ana');
+  var S = boot({ mbcpadilla_recipes_v1: { recipes: [{ id: 'r1', name: 'Latte', itemId: 'i1', size: '', ingredients: [{ n: 'Milk', c: '10.50', inv: 'bar|Milk', uses: 1 }, { n: 'Beans', c: 5 }] }] } }); S.start(0, 'Ana');
   var s = S.makeSale([{ name: 'Latte', opt: '', itemId: 'i1', price: 100, qty: 2, addons: [] }, { name: 'Tea', itemId: 'i9', price: 50, qty: 1, addons: [] }], { disc: 0, discs: [], splits: [{ id: 'cash', name: 'Cash', cash: true, amt: 999 }], type: 'dine' });
   eq([s.cost, s.nc], [31, ['Tea|']]);
 });
@@ -162,13 +162,13 @@ test('print queue: a failed print keeps the order, queues one job, a retry print
 test('print queue: a double tap prints once; a job that was printing when the page closed may have printed and is reprinted as a copy', async function () {
   var fp = fakePrinter([]), S = boot({}, { printer: fp }), s = oneSale(S); MBPrintQ.fail(s.id, 'sale', 'x'); var id = MBPrintQ.list()[0].id;
   var r = await Promise.all([MBPrintQ.retry(id), MBPrintQ.retry(id)]); eq(r.filter(function (x) { return x.ok; }).length, 1, 'only one print started'); eq(fp.calls.length, 1);
-  MBPrintQ.fail(s.id, 'sale', 'x'); var q = JSON.parse(store.marinabays_printq_v1); q.jobs[0].state = 'sending'; q.jobs[0].last = Date.now() - 120000; store.marinabays_printq_v1 = JSON.stringify(q);
+  MBPrintQ.fail(s.id, 'sale', 'x'); var q = JSON.parse(store.mbcpadilla_printq_v1); q.jobs[0].state = 'sending'; q.jobs[0].last = Date.now() - 120000; store.mbcpadilla_printq_v1 = JSON.stringify(q);
   eq(MBPrintQ.list()[0].state, 'unknown'); var r2 = await MBPrintQ.retry(MBPrintQ.list()[0].id); eq(r2.ok, true); eq(/REPRINT/.test(fp.calls[1].text), true, 'possibly printed already: marked as a copy');
 });
 test('print queue: it never prints again by itself, a printer that throws is a failure, a missing order drops the job', async function () {
   var fp = fakePrinter([new Error('Bluetooth lost'), 'Could not print: still off']), S = boot({}, { printer: fp }), s = oneSale(S);
   var j1 = MBPrintQ.fail(s.id, 'sale', 'Could not print: x'); eq(j1.next, 0, 'no time is set for an automatic try'); MBPrintQ.fail(s.id, 'sale', 'Could not print: x');
-  var q = JSON.parse(store.marinabays_printq_v1); q.jobs[0].next = Date.now() - 1000; store.marinabays_printq_v1 = JSON.stringify(q); MBPrintQ.tick(); await sleep(30); eq(fp.calls.length, 0, 'even a job that looks due is not printed by itself');
+  var q = JSON.parse(store.mbcpadilla_printq_v1); q.jobs[0].next = Date.now() - 1000; store.mbcpadilla_printq_v1 = JSON.stringify(q); MBPrintQ.tick(); await sleep(30); eq(fp.calls.length, 0, 'even a job that looks due is not printed by itself');
   var r = await MBPrintQ.retry(MBPrintQ.list()[0].id); eq(r.ok, false); eq(/Bluetooth lost/.test(r.error), true); eq(MBPrintQ.list()[0].err.indexOf('Could not print: Bluetooth lost'), 0, 'a printer that throws is stored as a failure');
   MBPrintQ.fail('sale-gone', 'sale', 'Could not print: x'); var g = await MBPrintQ.retry('sale-gone|sale'); eq(g.ok, false); eq(MBPrintQ.list().some(function (x) { return x.order === 'sale-gone'; }), false);
 });
@@ -183,11 +183,11 @@ test('print queue: only "Could not print" is a failure. "Sent to Printer 1" is a
   eq(MBPrintQ.isFailure('Could not print: x') && !MBPrintQ.isFailure('Sent to X') && !MBPrintQ.isFailure(''), true);
 });
 test('print queue: entries made by the old mistake (a good print stored as an error) are removed when a page opens', async function () {
-  var S = boot({ marinabays_printq_v1: { jobs: [{ id: 'a|sale', order: 'a', kind: 'sale', tries: 1, state: 'failed', err: 'Sent to Printer 1', t: 1, last: 1, next: 0 }, { id: 'b|sale', order: 'b', kind: 'sale', tries: 1, state: 'failed', err: 'Could not print: off', t: 1, last: 1, next: 0 }] } }, { printer: fakePrinter([]) });
+  var S = boot({ mbcpadilla_printq_v1: { jobs: [{ id: 'a|sale', order: 'a', kind: 'sale', tries: 1, state: 'failed', err: 'Sent to Printer 1', t: 1, last: 1, next: 0 }, { id: 'b|sale', order: 'b', kind: 'sale', tries: 1, state: 'failed', err: 'Could not print: off', t: 1, last: 1, next: 0 }] } }, { printer: fakePrinter([]) });
   eq(MBPrintQ.purgeBogus(), 1); eq(MBPrintQ.list().map(function (j) { return j.order; }), ['b']);
 });
 test('print queue: a full storage does not lose the order or crash', async function () {
-  var S = boot({}, { printer: fakePrinter([]) }), s = oneSale(S); failKey = 'marinabays_printq_v1'; var j = MBPrintQ.fail(s.id, 'sale', 'x'); failKey = null; eq(!!j, true); eq(S.sales().length, 1);
+  var S = boot({}, { printer: fakePrinter([]) }), s = oneSale(S); failKey = 'mbcpadilla_printq_v1'; var j = MBPrintQ.fail(s.id, 'sale', 'x'); failKey = null; eq(!!j, true); eq(S.sales().length, 1);
 });
 
 /* ---------- policies ---------- */
@@ -204,8 +204,8 @@ test('policies: drafts until you edit them, the notice shows once per phone and 
 test('removing a customer name keeps the sale and the money, changes the version, is undone if it cannot be saved, and the name is not logged', function () {
   var S = boot(seed([ord('c1', { gross: 100, x: { cust: 'Maria Santos' } }), ord('c2', { gross: 50, x: { cust: 'maria santos' } }), ord('c3', { gross: 70, x: { cust: 'Jose' } }), ord('c4', { gross: 10 })]));
   eq(S.customerOrders('MARIA').length, 2); eq(S.customerOrders('m').length, 0, 'at least 2 letters'); eq(S.customerOrders('nobody').length, 0);
-  S.start; failKey = 'marinabays_sales_v1'; eq(S.removeCustomerName('maria', { by: 'Manager' }), -1); failKey = null; eq(S.customerOrders('maria').length, 2, 'nothing changed when it could not be saved'); eq(S.sales()[0].v, 1);
-  eq(S.removeCustomerName('maria', { by: 'Manager' }), 2); var saved = JSON.parse(store.marinabays_sales_v1).sales;
+  S.start; failKey = 'mbcpadilla_sales_v1'; eq(S.removeCustomerName('maria', { by: 'Manager' }), -1); failKey = null; eq(S.customerOrders('maria').length, 2, 'nothing changed when it could not be saved'); eq(S.sales()[0].v, 1);
+  eq(S.removeCustomerName('maria', { by: 'Manager' }), 2); var saved = JSON.parse(store.mbcpadilla_sales_v1).sales;
   eq(saved.filter(function (x) { return x.cust; }).map(function (x) { return x.cust; }), ['Jose']); eq(saved[0].gross, 100); eq(saved[0].v, 2); eq(typeof saved[0].cx.t, 'number'); eq(S.sales().length, 4, 'every sale is still there');
   eq(JSON.stringify(R().taxReport('2026-12-10', '2026-12-10').total.gross), '23000'.replace('23000', String(R().taxReport('2026-12-10', '2026-12-10').total.gross)));
 });
@@ -216,8 +216,8 @@ test('removing a customer name from a deleted order works too, and the other cus
 
 /* ---------- backups ---------- */
 test('backups leave out the clock, print queue and phone id', function () {
-  boot(); store.marinabays_clock_v1 = '{"drift":1}'; store.marinabays_printq_v1 = '{"jobs":[]}'; store.marinabays_stockdev_v1 = '"abc"'; store.marinabays_sales_v1 = '{"sales":[]}';
-  var keys = Object.keys(JSON.parse(JSON.stringify(MBBackup.build())).keys); ['marinabays_clock_v1', 'marinabays_printq_v1', 'marinabays_stockdev_v1'].forEach(function (k) { eq(keys.indexOf(k), -1, k); });
+  boot(); store.mbcpadilla_clock_v1 = '{"drift":1}'; store.mbcpadilla_printq_v1 = '{"jobs":[]}'; store.mbcpadilla_stockdev_v1 = '"abc"'; store.mbcpadilla_sales_v1 = '{"sales":[]}';
+  var keys = Object.keys(JSON.parse(JSON.stringify(MBBackup.build())).keys); ['mbcpadilla_clock_v1', 'mbcpadilla_printq_v1', 'mbcpadilla_stockdev_v1'].forEach(function (k) { eq(keys.indexOf(k), -1, k); });
 });
 
 /* ---------- speed ---------- */

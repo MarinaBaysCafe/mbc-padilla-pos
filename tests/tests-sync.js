@@ -2,7 +2,7 @@
 /* Two-phone sync simulation. Runs the real cloud.js against a fake in-memory Firestore. Run all tests with:  node tests/run.js */
 var vm = require('vm'), fs = require('fs'), path = require('path');
 var CLOUD = fs.readFileSync(path.join(__dirname, '..', 'shared', 'js', 'cloud.js'), 'utf8');
-var INV = 'marinabays_inventory_v1', EXP = 'marinabays_expenses_v1';
+var INV = 'mbcpadilla_inventory_v1', EXP = 'mbcpadilla_expenses_v1';
 var tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms || 15); }); };
 
 function makeDb() { return { colls: {}, clock: 1000, listeners: [], writes: 0 }; }
@@ -45,9 +45,9 @@ function makeBackend(db, phone) {
       var ids = Object.keys(coll(db, c)).filter(function (id) { return coll(db, c)[id].s >= (since || 0); });
       return { docs: ids.map(function (id) { var x = coll(db, c)[id]; return { id: id, v: x.v, d: x.d ? 1 : 0, s: x.s }; }), fromCache: false };
     },
-    listen: function (c, since, cb) {
+    listen: function (c, since, cb, onErr) {
       (phone.listenLog = phone.listenLog || []).push(c);
-      var l = { coll: c, cb: cb, phone: phone, queue: [] }; db.listeners.push(l);
+      var l = { coll: c, cb: cb, err: onErr, phone: phone, queue: [] }; db.listeners.push(l);
       var docs = Object.keys(coll(db, c)).filter(function (id) { return coll(db, c)[id].s >= (since || 0); }).map(function (id) { var x = coll(db, c)[id]; return { id: id, v: x.v, d: x.d ? 1 : 0, s: x.s }; });
       deliver(l, docs.length || !since ? docs : []);
       if (!docs.length) setTimeout(function () { if (phone.online && !phone.hold) cb([], false); }, 0);
@@ -65,7 +65,7 @@ function makePhone(name, db, opts) {
   var ls = new Store(); phone.ls = ls;
   Object.keys(opts.preload || {}).forEach(function (k) { ls.m[k] = JSON.stringify(opts.preload[k]); });
   Object.keys(opts.raw || {}).forEach(function (k) { ls.m[k] = opts.raw[k]; });   // the storage a phone had at the end of an earlier page load
-  ls.m.marinabays_cloud_on = '1';
+  ls.m.mbcpadilla_cloud_on = '1';
   var sb = { Storage: Store, localStorage: ls, sessionStorage: new Store(), console: console, JSON: JSON, Date: Date, Math: Math, Promise: Promise, Object: Object, Array: Array, String: String, Number: Number, Error: Error, RegExp: RegExp,
              setTimeout: setTimeout, clearTimeout: clearTimeout, setInterval: function (f) { (phone.timers = phone.timers || []).push(f); }, parseInt: parseInt, parseFloat: parseFloat, isNaN: isNaN };
   sb.window = sb;
@@ -141,14 +141,14 @@ test('one phone deletes an expense, the other adds one: the delete stays and the
   eq(days(x.A, D1), ['e2', 'e3']); eq(days(x.B, D1), ['e2', 'e3']);
 });
 test('the order of the categories (Drinks, Food...) travels with the menu and a reorder on one phone reaches the other', async function () {
-  var K = 'marinabays_menu_v1', cats = [{ id: 'a', name: 'Hot', group: 'Drinks' }, { id: 'b', name: 'Mains', group: 'Food' }];
+  var K = 'mbcpadilla_menu_v1', cats = [{ id: 'a', name: 'Hot', group: 'Drinks' }, { id: 'b', name: 'Mains', group: 'Food' }];
   var x = await pair(100, []);
   x.A.set(K, { categories: cats, items: [], addonGroups: [], groups: ['Drinks', 'Food'] }); await settle([x.A, x.B]);
   eq(x.B.get(K).groups, ['Drinks', 'Food']);
   x.B.set(K, { categories: cats, items: [], addonGroups: [], groups: ['Food', 'Pastries', 'Drinks'] }); await settle([x.A, x.B]);
   eq(x.A.get(K).groups, ['Food', 'Pastries', 'Drinks']);
 });
-var CFGK = 'marinabays_config_v1';
+var CFGK = 'mbcpadilla_config_v1';
 test('a changed setting on one phone reaches the other, and the other phone does not upload its old copy over it', async function () {
   var x = await pair(100, []);
   x.A.set(CFGK, { a: 1 }); await settle([x.A, x.B]); eq(x.B.get(CFGK), { a: 1 });
@@ -168,7 +168,7 @@ test('two phones change the same setting while offline: nothing is lost silently
   x.A.goOnline(); await settle([x.A, x.B]); x.B.goOnline(); await settle([x.A, x.B]);
   eq(JSON.stringify(x.A.get(CFGK)), JSON.stringify(x.B.get(CFGK)));
 });
-var AVAIL = 'marinabays_avail_v1';
+var AVAIL = 'mbcpadilla_avail_v1';
 test('out of stock: marking an item on one phone reaches the other, and putting it back reaches the first', async function () {
   var x = await pair(100, [E('e1', 10)]);
   x.A.set(AVAIL, { i1: { o: 1, t: 100 } }); await settle([x.A, x.B]);
@@ -270,14 +270,14 @@ test('publishing the public menu works when signed in and says why when not', as
   await A.cloud.publishMenu('{"v":1,"cats":[]}'); eq(db.public, { json: '{"v":1,"cats":[]}', by: 'A@x.com' });
   A.goOffline(); var err = ''; try { await A.cloud.publishMenu('{}'); } catch (e) { err = e.message; } if (!/offline/.test(err)) throw new Error('no offline error: ' + err);
 });
-var SALES = 'marinabays_sales_v1';
+var SALES = 'mbcpadilla_sales_v1';
 function bigSales(n) { var a = []; for (var i = 0; i < n; i++) a.push({ id: 'sale-' + i, rno: '#1-' + (i + 1), t: 1000 + i, shift: 1, n: i + 1, lines: [{ name: 'Spanish Latte', opt: '16 oz Iced', price: 120, addons: [{ n: 'Extra shot', p: 30 }], note: 'less sugar', qty: 1, cup: '16oz dabba', lid: 'Flat lids' }], gross: 150, disc: 0, net: 150, pay: 'cash', ca: 150, pays: [], discs: [], tend: 200, change: 50, ref: 0 }); return { sales: a }; }
 test('the sync memory is small: sales are kept as short fingerprints, not a second full copy', async function () {
   var db = makeDb(), pre = {}; pre[SALES] = bigSales(300);
   var A = makePhone('A', db, { preload: pre }); await settle([A]);
-  var meta = JSON.parse(A.ls.getItem('marinabays_sync_v2')), recs = meta.ds.sales.rec, ids = Object.keys(recs);
+  var meta = JSON.parse(A.ls.getItem('mbcpadilla_sync_v2')), recs = meta.ds.sales.rec, ids = Object.keys(recs);
   eq(ids.length, 300); eq(Object.keys(recs[ids[0]]).sort(), ['d', 'h']);
-  var dataSize = A.ls.getItem(SALES).length, metaSize = A.ls.getItem('marinabays_sync_v2').length;
+  var dataSize = A.ls.getItem(SALES).length, metaSize = A.ls.getItem('mbcpadilla_sync_v2').length;
   if (metaSize > dataSize * 0.25) throw new Error('sync memory ' + metaSize + ' is more than a quarter of the data ' + dataSize);
   eq(pendingTotal(A), 0);
 });
@@ -292,17 +292,17 @@ test('upgrade from the older sync memory: nothing is uploaded again and nothing 
   var A = makePhone('A', db, { preload: pre }); await settle([A]);
   var v1 = { v: 1, last: 0, ds: {} };
   Object.keys(db.colls).forEach(function (c) { var n = c.replace('sync_', ''), rec = {}; Object.keys(db.colls[c]).forEach(function (id) { rec[id] = { v: db.colls[c][id].v, d: db.colls[c][id].d ? 1 : 0 }; }); v1.ds[n] = { init: true, since: 0, rec: rec }; });
-  var pre2 = {}; pre2[SALES] = A.get(SALES); pre2[INV] = A.get(INV); pre2[EXP] = A.get(EXP); pre2.marinabays_sync_v1 = v1;
+  var pre2 = {}; pre2[SALES] = A.get(SALES); pre2[INV] = A.get(INV); pre2[EXP] = A.get(EXP); pre2.mbcpadilla_sync_v1 = v1;
   var w = db.writes, C = makePhone('C', db, { preload: pre2 }); await settle([C], 5);
   eq(db.writes, w); eq(pendingTotal(C), 0);
-  if (!C.ls.getItem('marinabays_sync_v2')) throw new Error('no new sync memory written');
-  if (!C.ls.getItem('marinabays_sync_v1')) throw new Error('older sync memory removed too early');
+  if (!C.ls.getItem('mbcpadilla_sync_v2')) throw new Error('no new sync memory written');
+  if (!C.ls.getItem('mbcpadilla_sync_v1')) throw new Error('older sync memory removed too early');
   var o = C.get(SALES); o.sales[3].cor = 1; C.set(SALES, o); await settle([C]);
   eq(db.writes - w, 1);
 });
 
 /* ---------- daily inventory sheets (one record per day and sheet, merged field by field) ---------- */
-var DI = 'marinabays_dailyinv_v1', DAY = '2026-11-27';
+var DI = 'mbcpadilla_dailyinv_v1', DAY = '2026-11-27';
 function sheet0() { var r = {}; r['Dome lids'] = { o: '10', i: '', u: '', b: '' }; r['Fresh milk'] = { o: '4', i: '', u: '', b: '' }; var o = { v: 2, sheets: { bar: '# A\nDome lids\nFresh milk' }, days: {}, settings: { theme: 'auto' } }; o.days[DAY] = { bar: { staff: '', rows: r } }; return o; }
 function rowOf(p, name) { return p.get(DI).days[DAY].bar.rows[name]; }
 test('daily inventory: a closed shift on one phone and a count on another phone both stay', async function () {
@@ -448,15 +448,15 @@ test('role: a different account signing in on the phone is looked up', async fun
 test('role: a real sign in is always looked up, even when the saved role is new, and the flag is cleared', async function () {
   var P = makePhone('A', makeDb(), roleOpts()); await tick(60); eq(P.roleCalls || 0, 0);
   await P.cloud.signIn('a@x.com', 'pw');
-  eq(P.ls.getItem('marinabays_role_check'), '1');
-  var Q = makePhone('A', makeDb(), { role: { email: 'a@x.com', role: 'cashier', ageMs: HOUR }, listen: 'none', raw: { marinabays_role_check: '1' } }); Q.roleAnswer = 'manager'; await tick(60);
-  eq(Q.roleCalls, 1); eq(Q.roleRec.role, 'manager'); eq(Q.ls.getItem('marinabays_role_check'), '0');
+  eq(P.ls.getItem('mbcpadilla_role_check'), '1');
+  var Q = makePhone('A', makeDb(), { role: { email: 'a@x.com', role: 'cashier', ageMs: HOUR }, listen: 'none', raw: { mbcpadilla_role_check: '1' } }); Q.roleAnswer = 'manager'; await tick(60);
+  eq(Q.roleCalls, 1); eq(Q.roleRec.role, 'manager'); eq(Q.ls.getItem('mbcpadilla_role_check'), '0');
   var R = makePhone('A', makeDb(), { role: { email: 'a@x.com', role: 'manager', ageMs: HOUR }, listen: 'none', raw: savedStorage(Q) }); await tick(60);
   eq(R.roleCalls || 0, 0);                                             // the next page load is quiet again
 });
 test('role: a Google sign in also asks for a fresh lookup', async function () {
   var P = makePhone('A', makeDb(), roleOpts()); await tick(60);
-  await P.cloud.signInGoogle(); eq(P.ls.getItem('marinabays_role_check'), '1');
+  await P.cloud.signInGoogle(); eq(P.ls.getItem('mbcpadilla_role_check'), '1');
 });
 test('role: offline, the lookup cannot finish and the saved role is kept (and asked again when online)', async function () {
   var db = makeDb(), P = makePhone('A', db, roleOpts({ ageMs: 20 * HOUR })); P.online = false; await tick(60);
@@ -484,20 +484,20 @@ test('role: a clock set back does not keep an old role alive', async function ()
 
 /* ---------- usage view and the safety net (Phase 4 of the free-reads work) ---------- */
 function pacificToday() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date()); }
-function readsRaw(n) { return { marinabays_cloud_reads: JSON.stringify({ d: pacificToday(), n: n }) }; }
+function readsRaw(n) { return { mbcpadilla_cloud_reads: JSON.stringify({ d: pacificToday(), n: n }) }; }
 async function warmPhone() {          // a cloud with data, and a phone that has read every list (so its sync memory is saved)
   var x = await seeded(), W = makePhone('W', x.db, {}); await settle([W]); return { db: x.db, W: W };
 }
 test('low data mode starts at 1500 reads, not 6000', async function () {
-  var x = await warmPhone(), raw = savedStorage(x.W); raw.marinabays_cloud_reads = readsRaw(1400).marinabays_cloud_reads;
+  var x = await warmPhone(), raw = savedStorage(x.W); raw.mbcpadilla_cloud_reads = readsRaw(1400).mbcpadilla_cloud_reads;
   var P = makePhone('P', x.db, { raw: raw, uses: 'sales,expenses,kitchen,avail', listen: 'sales,expenses,kitchen,avail' }); await tick(60);
   eq(P.cloud.usage().low, false); eq(liveOf(x.db, P), ['sync_avail', 'sync_expenses', 'sync_kitchen', 'sync_sales']);
-  var raw2 = savedStorage(x.W); raw2.marinabays_cloud_reads = readsRaw(1501).marinabays_cloud_reads;
+  var raw2 = savedStorage(x.W); raw2.mbcpadilla_cloud_reads = readsRaw(1501).mbcpadilla_cloud_reads;
   var Q = makePhone('Q', x.db, { raw: raw2, uses: 'sales,expenses,kitchen,avail', listen: 'sales,expenses,kitchen,avail' }); await tick(60);
   eq(Q.cloud.usage().low, true); eq(Q.cloud.usage().soft, 1500);
 });
 test('low data mode: the kitchen tickets and the out of stock list stay live, the other lists are not watched', async function () {
-  var x = await warmPhone(), raw = savedStorage(x.W); raw.marinabays_cloud_reads = readsRaw(2000).marinabays_cloud_reads;
+  var x = await warmPhone(), raw = savedStorage(x.W); raw.mbcpadilla_cloud_reads = readsRaw(2000).mbcpadilla_cloud_reads;
   var K = makePhone('K', x.db, { raw: raw, listen: 'kitchen' }); await tick(60);
   eq(liveOf(x.db, K), ['sync_kitchen']);
   var Pm = makePhone('P', x.db, { raw: raw, uses: 'menu,sales,shifts,config,avail', listen: 'menu,sales,shifts,config,avail' }); await tick(60);
@@ -505,7 +505,7 @@ test('low data mode: the kitchen tickets and the out of stock list stay live, th
   eq(readOf(Pm), []);                                                  // and it reads nothing else
 });
 test('low data mode: a change made on this phone still uploads', async function () {
-  var x = await warmPhone(), raw = savedStorage(x.W); raw.marinabays_cloud_reads = readsRaw(2000).marinabays_cloud_reads;
+  var x = await warmPhone(), raw = savedStorage(x.W); raw.mbcpadilla_cloud_reads = readsRaw(2000).mbcpadilla_cloud_reads;
   var P = makePhone('P', x.db, { raw: raw, listen: 'avail' }); await tick(60);
   var o = P.get(EXP); o.days[D1].push(E('low1', 3)); P.set(EXP, o); await settle([P], 8);
   eq(cloudDoc(x.db, 'sync_expenses', 'day:' + D1).map(function (e) { return e.id; }).sort(), ['e1', 'low1']);
@@ -515,24 +515,24 @@ test('usage: reads counted today, the lists this page watches, and when each lis
   var u = P.cloud.usage();
   eq(u.listening, ['expenses']); eq(u.reads > 0, true); eq(u.low, false);
   P.cloud.names.forEach(function (n) { eq([n, u.lists[n].init, u.lists[n].saved, u.lists[n].fullAt >= t0 - 5], [n, true, true, true]); });   // the one time reads also get a time
-  eq(JSON.parse(P.ls.getItem('marinabays_cloud_reads')).n, u.reads);
+  eq(JSON.parse(P.ls.getItem('mbcpadilla_cloud_reads')).n, u.reads);
   var N = makePhone('N', x.db, { listen: 'none' }); await settle([N]);
   eq(N.cloud.usage().listening, []);
 });
 test('usage: the reads count starts again from 0 on a new day', async function () {
-  var x = await seeded(), raw = { marinabays_cloud_reads: JSON.stringify({ d: '2000-01-01', n: 9999 }) };
+  var x = await seeded(), raw = { mbcpadilla_cloud_reads: JSON.stringify({ d: '2000-01-01', n: 9999 }) };
   var P = makePhone('P', x.db, { raw: raw, listen: 'none' }); await tick(40);
   eq(P.cloud.usage().low, false); eq(P.cloud.usage().reads < 100, true);
 });
 test('warning: a phone with data and no saved sync memory is reported', async function () {
   var x = await seeded(), P = makePhone('P', x.db, { preload: (function () { var o = {}; o[INV] = inv0(5); return o; })(), listen: 'none' });
-  P.failKey = 'marinabays_sync_v2';                                    // the phone cannot save its sync memory (storage full)
+  P.failKey = 'mbcpadilla_sync_v2';                                    // the phone cannot save its sync memory (storage full)
   await settle([P], 3); await tick(40);
   var u = P.cloud.usage(); eq(u.hasData, true); eq(u.noMemory, true); eq(u.memoryLost, true);
 });
 test('warning: not shown on a healthy phone, and it goes away when the memory can be saved again', async function () {
   var x = await seeded(), P = makePhone('P', x.db, { listen: 'none' });
-  P.failKey = 'marinabays_sync_v2'; await settle([P], 3); await tick(40);
+  P.failKey = 'mbcpadilla_sync_v2'; await settle([P], 3); await tick(40);
   eq(P.cloud.usage().memoryLost, true);
   P.failKey = null; await P.cloud.pullNow(); await tick(40);
   eq(P.cloud.usage().memoryLost, false);
@@ -540,7 +540,7 @@ test('warning: not shown on a healthy phone, and it goes away when the memory ca
   eq(W.cloud.usage().memoryLost, false); eq(W.cloud.usage().noMemory, false);
 });
 test('warning: a phone with no data at all is not warned', async function () {
-  var P = makePhone('E', makeDb(), { listen: 'none' }); P.failKey = 'marinabays_sync_v2'; await settle([P], 3);
+  var P = makePhone('E', makeDb(), { listen: 'none' }); P.failKey = 'mbcpadilla_sync_v2'; await settle([P], 3);
   eq(P.cloud.usage().hasData, false); eq(P.cloud.usage().memoryLost, false);
 });
 
@@ -550,14 +550,14 @@ test('usage: writes are counted, and the count matches the documents the cloud r
   var A = makePhone('A', db, { preload: pre, uses: 'sales', listen: 'sales' }); await settle([A]);
   var u = A.cloud.usage();
   eq(u.writes, db.writes); eq(u.writes >= 25, true); eq(u.writeLimit, 20000); eq(u.readLimit, 50000);
-  eq(JSON.parse(A.ls.getItem('marinabays_cloud_writes')).n, u.writes);
+  eq(JSON.parse(A.ls.getItem('mbcpadilla_cloud_writes')).n, u.writes);
   var o = A.get(SALES); o.sales[3].cor = 1; A.set(SALES, o); await settle([A]);       // one changed order: one more write, no more
   eq(A.cloud.usage().writes, db.writes); eq(db.writes, u.writes + 1);
 });
 test('usage: writes start again from 0 on a new day', async function () {
   var db = makeDb(), pre = {}; pre[SALES] = bigSales(5);
   var A = makePhone('A', db, { preload: pre, uses: 'sales' }); await settle([A]);
-  var raw = savedStorage(A); raw.marinabays_cloud_writes = JSON.stringify({ d: '2020-01-01', n: 999 });
+  var raw = savedStorage(A); raw.mbcpadilla_cloud_writes = JSON.stringify({ d: '2020-01-01', n: 999 });
   var B = makePhone('B', makeDb(), { raw: raw, uses: 'sales' }); await tick(40);
   eq(B.cloud.usage().writes, 0);
 });
@@ -625,7 +625,7 @@ test('a broken record in the list does not stop the good orders from syncing', a
 });
 
 /* ---------- Phase 2: stock movements in the cloud ---------- */
-var MV = 'marinabays_stockmv_v1', DAYX = '2026-12-11';
+var MV = 'mbcpadilla_stockmv_v1', DAYX = '2026-12-11';
 function ev(id, dev, q, t) { return { id: id, t: t || 1000, k: 'in', item: 'bar|Milk', q: q, dev: dev }; }
 function evs(p) { var o = p.get(MV) || { days: {} }; return (o.days[DAYX] || []).map(function (e) { return e.id; }).sort(); }
 test('stock movements: each phone writes only its own record, and both phones end with every movement', async function () {
@@ -729,32 +729,51 @@ test('a delete mark for an order that arrives from the cloud is never applied', 
 });
 
 /* ---------- Phase 4: orders kept in IndexedDB (read and written through shift-lib), and the cloud never treating missing orders as deleted ---------- */
-var IDBFLAG = 'marinabays_orderstore_v1';
+var IDBFLAG = 'mbcpadilla_orderstore_v1';
 function storeStub(state) { return function (sb) { sb.MBShift = { isReady: function () { return true; }, idbMode: function () { return true; }, ready: function (f) { f(); }, rawObject: function (k) { return state[k] ? JSON.parse(JSON.stringify(state[k])) : null; }, applyRemote: function (k, o) { state.applied = (state.applied || 0) + 1; state[k] = JSON.parse(JSON.stringify(o)); return true; } }; }; }
 test('orders in IndexedDB, page without them loaded: the cloud leaves the order lists alone (no upload, no delete, nothing written into localStorage)', async function () {
   var db = makeDb(), pre = {}; pre[SALES] = bigSales(6);
   var Z = makePhone('Z', db, { preload: pre }); await settle([Z], 3); var cloudBefore = JSON.stringify(coll(db, 'sync_sales')), w0 = db.writes;
-  var raw = { marinabays_cloud_meta_v1: Z.ls.m.marinabays_cloud_meta_v1 }; var P = makePhone('P', db, { raw: { marinabays_orderstore_v1: JSON.stringify({ mode: 'idb' }), marinabays_sales_v1: JSON.stringify({ sales: [] }) } });
+  var raw = { mbcpadilla_cloud_meta_v1: Z.ls.m.mbcpadilla_cloud_meta_v1 }; var P = makePhone('P', db, { raw: { mbcpadilla_orderstore_v1: JSON.stringify({ mode: 'idb' }), mbcpadilla_sales_v1: JSON.stringify({ sales: [] }) } });
   await settle([P], 4);
-  eq(JSON.stringify(coll(db, 'sync_sales')), cloudBefore, 'the cloud copy is exactly as it was'); eq(db.writes, w0, 'nothing written'); eq(JSON.parse(P.ls.m.marinabays_sales_v1).sales.length, 0, 'the old key was not filled with cloud data');
+  eq(JSON.stringify(coll(db, 'sync_sales')), cloudBefore, 'the cloud copy is exactly as it was'); eq(db.writes, w0, 'nothing written'); eq(JSON.parse(P.ls.m.mbcpadilla_sales_v1).sales.length, 0, 'the old key was not filled with cloud data');
   eq(P.cloud.pending().sales, 0, 'no pending changes on that list');
 });
 test('orders in IndexedDB, loaded: uploads come from the order storage, downloads go into it, and the old localStorage key is never touched', async function () {
-  var state = { 'marinabays_sales_v1': { sales: bigSales(3).sales }, 'marinabays_shifts_v1': { nextNo: 1, cur: null, hist: [] } }, db = makeDb();
-  var A = makePhone('A', db, { raw: { marinabays_orderstore_v1: JSON.stringify({ mode: 'idb' }) }, setup: storeStub(state) }); await settle([A], 4);
-  eq(Object.keys(coll(db, 'sync_sales')).length, 3, 'the 3 orders in the store went to the cloud'); eq(A.ls.m.marinabays_sales_v1, undefined, 'nothing written to the old key');
+  var state = { 'mbcpadilla_sales_v1': { sales: bigSales(3).sales }, 'mbcpadilla_shifts_v1': { nextNo: 1, cur: null, hist: [] } }, db = makeDb();
+  var A = makePhone('A', db, { raw: { mbcpadilla_orderstore_v1: JSON.stringify({ mode: 'idb' }) }, setup: storeStub(state) }); await settle([A], 4);
+  eq(Object.keys(coll(db, 'sync_sales')).length, 3, 'the 3 orders in the store went to the cloud'); eq(A.ls.m.mbcpadilla_sales_v1, undefined, 'nothing written to the old key');
   var B = makePhone('B', db, {}); await settle([A, B], 3); eq((B.get(SALES).sales || []).length, 3);
   var o = B.get(SALES); o.sales.push(Object.assign({}, o.sales[0], { id: 'sale-new', v: 1 })); B.set(SALES, o); await settle([B, A], 4);
-  eq(state[SALES].sales.length, 4, 'the new order arrived in the store through applyRemote'); eq(state.applied >= 1, true); eq(A.ls.m.marinabays_sales_v1, undefined, 'still nothing in the old key');
+  eq(state[SALES].sales.length, 4, 'the new order arrived in the store through applyRemote'); eq(state.applied >= 1, true); eq(A.ls.m.mbcpadilla_sales_v1, undefined, 'still nothing in the old key');
   state[SALES].sales.push(Object.assign({}, o.sales[0], { id: 'sale-local', v: 1 })); A.cloud.touch('sales'); await settle([A, B], 4);
   eq(Object.keys(coll(db, 'sync_sales')).length, 5, 'a change made in the store is uploaded after touch'); eq((B.get(SALES).sales || []).length, 5);
 });
 test('an empty order storage (a browser that lost its data) cannot delete the cloud copy, and Sync now gets the orders back into it', async function () {
   var db = makeDb(), pre = {}; pre[SALES] = bigSales(5); var Z = makePhone('Z', db, { preload: pre }); await settle([Z], 3);
-  var state = { 'marinabays_sales_v1': { sales: [] }, 'marinabays_shifts_v1': { nextNo: 1, cur: null, hist: [] } };
-  var A = makePhone('A', db, { raw: { marinabays_orderstore_v1: JSON.stringify({ mode: 'idb' }) }, setup: storeStub(state) }); await settle([A], 4);
+  var state = { 'mbcpadilla_sales_v1': { sales: [] }, 'mbcpadilla_shifts_v1': { nextNo: 1, cur: null, hist: [] } };
+  var A = makePhone('A', db, { raw: { mbcpadilla_orderstore_v1: JSON.stringify({ mode: 'idb' }) }, setup: storeStub(state) }); await settle([A], 4);
   eq(Object.keys(coll(db, 'sync_sales')).length, 5, 'the cloud still has all 5'); eq(Object.keys(coll(db, 'sync_sales')).every(function (k) { return !coll(db, 'sync_sales')[k].d; }), true);
   eq(state[SALES].sales.length, 5, 'the first read brought them into the empty store');
+});
+
+test('a live download that fails is started again when the app is back online', async function () {
+  var x = await seeded(), P = makePhone('P', x.db, { uses: 'expenses', listen: 'expenses' }); await settle([P]);
+  var mine = x.db.listeners.filter(function (l) { return l.phone === P; }); eq(mine.length, 1);
+  x.db.listeners = x.db.listeners.filter(function (l) { return l.phone !== P; });
+  mine[0].err({ code: 'unavailable' }); await tick(20);
+  P.goOffline(); await tick(20); P.goOnline(); P.handlers.online(); await settle([P]);
+  eq(x.db.listeners.filter(function (l) { return l.phone === P; }).length, 1, 'watching again');
+});
+
+test('changes held behind the Refresh bar are downloaded again after the page is closed', async function () {
+  var x = await seeded(), P = makePhone('P', x.db, { uses: 'expenses', listen: 'expenses' }); await settle([P]);
+  P.handlers.pointerdown();      // in use, so new changes wait behind the Refresh bar
+  var l = x.db.listeners.filter(function (l) { return l.phone === P; })[0], id = 'day:2026-12-24', t = x.db.clock += 100000;
+  var v = JSON.stringify([{ id: 'e-new', amt: 5 }]);
+  coll(x.db, l.coll)[id] = { v: v, d: 0, s: t }; l.cb([{ id: id, v: v, d: 0, s: t }], false); await tick(20);
+  var P2 = makePhone('P2', x.db, { uses: 'expenses', listen: 'expenses', raw: savedStorage(P) }); await settle([P2]);
+  eq(savedStorage(P2)['mbcpadilla_expenses_v1'].indexOf('e-new') > -1, true, 'downloaded after reopening');
 });
 
 (async function () {

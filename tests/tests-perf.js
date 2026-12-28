@@ -13,9 +13,9 @@ var K = require('./jsdom-kit'), ok = K.ok;
   var hist = [], cnt = Math.ceil(N / 240);
   for (i = 1; i <= cnt; i++) hist.push({ no: i, openedAt: now - (cnt - i + 1) * day, closedAt: now - (cnt - i) * day, start: 1000, actual: 5000, net: 100000, openedBy: 'Ana', pos: 'POS 1', id: 'sh' + i });
   var dom = await K.open('apps/pos/', { wait: 1500, seed: {
-    marinabays_sales_v1: { sales: sales }, marinabays_config_v1: { tags: { ask: false } },
-    marinabays_shifts_v1: { nextNo: cnt + 2, cur: { no: cnt + 1, openedAt: now - 3600000, start: 1000, openedBy: 'Ana', pos: 'POS 1', id: 'shcur' }, hist: hist },
-    marinabays_cart_v1: [{ name: 'Latte', opt: '16 oz', price: 120, addons: [], note: '', qty: 2, k: 'k1' }] } });
+    mbcpadilla_sales_v1: { sales: sales }, mbcpadilla_config_v1: { tags: { ask: false } },
+    mbcpadilla_shifts_v1: { nextNo: cnt + 2, cur: { no: cnt + 1, openedAt: now - 3600000, start: 1000, openedBy: 'Ana', pos: 'POS 1', id: 'shcur' }, hist: hist },
+    mbcpadilla_cart_v1: [{ name: 'Latte', opt: '16 oz', price: 120, addons: [], note: '', qty: 2, k: 'k1' }] } });
   var w = dom.window, d = w.document, S = w.MBShift;
   ok(dom.errors.length === 0 && S.sales().length === N, 'busy shop: POS opens with ' + N + ' saved orders and no errors');
   var t0 = w.performance.now(); for (i = 0; i < 20000; i++) S.phDate(now - i * 1000000); var tDate = w.performance.now() - t0;
@@ -32,7 +32,7 @@ var K = require('./jsdom-kit'), ok = K.ok;
   ok(S.sales().length === N + 1 && last.net === 240 && /Sale saved/.test(d.getElementById('sheet').textContent), 'busy shop: new sale saved with ' + N + ' orders already stored');
   ok(tSale < 600, 'busy shop: the sale took about ' + Math.max(0, Math.round(tSale)) + ' ms to save (under 600)');
   // the saved total survives a reload
-  var raw = JSON.parse(w.localStorage.getItem('marinabays_sales_v1'));
+  var raw = JSON.parse(w.localStorage.getItem('mbcpadilla_sales_v1'));
   ok(raw.sales.length === N + 1, 'busy shop: all orders are in storage after the sale');
   // money stays exact to the centavo for a big day
   var tot = 0, c = 0; raw.sales.forEach(function (s) { c += Math.round(s.net * 100); }); tot = c / 100;

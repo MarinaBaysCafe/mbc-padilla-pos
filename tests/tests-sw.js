@@ -5,7 +5,7 @@ var sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), fails = 0, n = 0;
 var list = sw.slice(sw.indexOf('var FILES'), sw.indexOf('];', sw.indexOf('var FILES')));
 var files = {}; (list.match(/'\.\/[^']*'/g) || []).forEach(function (x) { files[x.slice(3, -1)] = 1; });
 function ok(c, m) { n++; if (c) console.log('PASS ' + m); else { fails++; console.log('FAIL ' + m); } }
-ok(/^var CACHE = 'mbc-v\d+';/m.test(sw), 'cache name is a version string (' + (/CACHE = '([^']*)'/.exec(sw) || [])[1] + ')');
+ok(/^var CACHE = 'mbcpadilla-v\d+';/m.test(sw), 'cache name is a version string (' + (/CACHE = '([^']*)'/.exec(sw) || [])[1] + ')');
 var pages = fs.readdirSync(path.join(ROOT, 'apps')).map(function (d) { return path.join('apps', d, 'index.html'); }).filter(function (p) { return fs.existsSync(path.join(ROOT, p)); });
 var missing = [], absent = [];
 pages.forEach(function (p) {

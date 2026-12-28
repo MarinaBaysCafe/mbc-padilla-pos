@@ -41,18 +41,18 @@ test('a deleted order never gives its receipt number to the next order', functio
 });
 test('numbers continue after all sales are wiped (reset) or restored', function () {
   var S = boot(); S.start(500, 'Ana'); sell(S); sell(S);
-  var dev = store.marinabays_device_v1, shifts = store.marinabays_shifts_v1;
-  store = { marinabays_device_v1: dev, marinabays_shifts_v1: shifts };
+  var dev = store.mbcpadilla_device_v1, shifts = store.mbcpadilla_shifts_v1;
+  store = { mbcpadilla_device_v1: dev, mbcpadilla_shifts_v1: shifts };
   S = boot2(S, store); eq(qOf(sell(S)), 3);
 });
 function boot2(S, keep) { var pre = {}; Object.keys(keep).forEach(function (k) { pre[k] = JSON.parse(keep[k]); }); return boot(pre); }
 test('numbers continue after orders saved by the old numbering', function () {
-  var S = boot({ marinabays_sales_v1: { sales: [{ id: 'a', rno: '#1-57', t: 1, shift: 1, n: 5, lines: [], net: 1, gross: 1, disc: 0 }] } });
+  var S = boot({ mbcpadilla_sales_v1: { sales: [{ id: 'a', rno: '#1-57', t: 1, shift: 1, n: 5, lines: [], net: 1, gross: 1, disc: 0 }] } });
   S.start(500, 'Ana'); var s1 = sell(S); eq(s1.rno, 'P1-000001', 'the new series starts at 1; the old receipt keeps its old number'); eq(s1.n, 6, 'the order count in the shift carries on from the saved orders (the last was 5)');
 });
 test('a sale that could not be saved does not use up its number', function () {
   var S = boot(); S.start(500, 'Ana'); sell(S);
-  failKey = 'marinabays_sales_v1';
+  failKey = 'mbcpadilla_sales_v1';
   var s = S.makeSale([line], { disc: 0, discs: [], splits: [{ id: 'cash', name: 'Cash', cash: true, amt: 100 }], type: 'dine' });
   eq(S.addSale(s), false); failKey = null; eq(qOf(sell(S)), 2);
 });
@@ -64,7 +64,7 @@ test('every new order remembers which shift it belongs to', function () {
   var S = boot(); var cur = S.start(500, 'Ana'); if (!cur.id) throw new Error('shift has no id'); eq(sell(S).sid, cur.id);
 });
 test('two orders with the same receipt number: the earlier keeps it, the later gets a new one', function () {
-  var S = boot({ marinabays_sales_v1: { sales: [
+  var S = boot({ mbcpadilla_sales_v1: { sales: [
     { id: 'a', rno: '#1-5', t: 10, shift: 1, n: 1, lines: [], net: 1, gross: 1, disc: 0 }, { id: 'b', rno: '#1-5', t: 20, shift: 1, n: 2, lines: [], net: 1, gross: 1, disc: 0 }, { id: 'c', rno: '#1-6', t: 30, shift: 1, n: 3, lines: [], net: 1, gross: 1, disc: 0 }] } });
   eq(S.renumber('#1-5'), 1);
   var m = {}; S.sales().forEach(function (s) { m[s.id] = s.rno; }); eq(m, { a: '#1-5', b: '#1-7', c: '#1-6' });
@@ -101,7 +101,7 @@ test('an order with no line discount prints the same as before', function () {
 });
 
 /* cups and lids: after a shift is closed they go to OUT on the Bar sheet of the daily inventory (daily-inv.js) */
-var KEY = 'marinabays_dailyinv_v1';
+var KEY = 'mbcpadilla_dailyinv_v1';
 function barRows(d) { var db = JSON.parse(store[KEY] || 'null'); var day = db && db.days[d || global.MBDailyInv.today()]; return (day && day.bar && day.bar.rows) || {}; }
 function outOf(name) { var r = barRows()[name]; return r ? [r.u, r.a] : null; }
 test('nothing goes to the inventory while the shift is open', function () {
@@ -133,7 +133,7 @@ test('a number typed over OUT stays, and the sales number is kept beside it', fu
   eq(outOf('Flat lids'), ['4', '4']);                      // untouched OUT keeps following the sales
 });
 test('OUT typed before the shift closed is not added to', function () {
-  var S = boot({ marinabays_dailyinv_v1: { v: 2, sheets: {}, days: {} } }); var d = global.MBDailyInv.today(); var db = JSON.parse(store[KEY]);
+  var S = boot({ mbcpadilla_dailyinv_v1: { v: 2, sheets: {}, days: {} } }); var d = global.MBDailyInv.today(); var db = JSON.parse(store[KEY]);
   db.days[d] = { bar: { staff: '', rows: { '16oz dabba': { o: '', i: '', u: '3', b: '' } } } }; store[KEY] = JSON.stringify(db);
   S.start(500, 'Ana'); sell(S); sell(S); S.close('Ana', 700);
   eq(outOf('16oz dabba'), ['3', '2']);
@@ -149,7 +149,7 @@ test('deleting the shift takes its cups and lids off again', function () {
   eq(S.deleteShift(1), true); eq(outOf('16oz dabba'), ['', undefined]);
 });
 test('an item that is not on the Bar list is skipped', function () {
-  var S = boot({ marinabays_dailyinv_v1: { v: 2, sheets: { bar: '# Cups\n16oz Dabba' }, days: {} } }); S.start(500, 'Ana'); sell(S); S.close('Ana', 600);
+  var S = boot({ mbcpadilla_dailyinv_v1: { v: 2, sheets: { bar: '# Cups\n16oz Dabba' }, days: {} } }); S.start(500, 'Ana'); sell(S); S.close('Ana', 600);
   eq(Object.keys(barRows()), ['16oz Dabba']);              // the list's own spelling is used, Flat lids is not on it
 });
 test('sales of another day go to that day', function () {

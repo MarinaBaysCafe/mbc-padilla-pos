@@ -7,10 +7,10 @@ var MENU = { categories: [
   { id: 'c2', name: 'Cakes', group: 'Food', sizes: [], optionGroups: [] },
   { id: 'c3', name: 'Tea', group: 'drinks', sizes: [], optionGroups: [] } ],
   items: [{ id: 'i1', cat: 'c1', name: 'Latte', desc: '', options: [{ label: '12 oz', price: 100 }] }], addonGroups: [] };
-function saved(w) { return JSON.parse(w.localStorage.getItem('marinabays_menu_v1')); }
+function saved(w) { return JSON.parse(w.localStorage.getItem('mbcpadilla_menu_v1')); }
 (async function () {
   await kit.start();
-  var dom = await kit.open('apps/menu/', { seed: { marinabays_menu_v1: MENU }, wait: 1500 }), w = dom.window, d = w.document, $ = function (id) { return d.getElementById(id); };
+  var dom = await kit.open('apps/menu/', { seed: { mbcpadilla_menu_v1: MENU }, wait: 1500 }), w = dom.window, d = w.document, $ = function (id) { return d.getElementById(id); };
   var names = function () { return [].map.call(d.querySelectorAll('#grpList .gcard b'), function (b) { return b.textContent; }); };
   ok(names().join('|') === 'Drinks|Food', 'old menu: the list is read from the sections, Drinks and drinks are one category: ' + names());
   ok(saved(w).groups === undefined, 'reading an old menu does not write anything');

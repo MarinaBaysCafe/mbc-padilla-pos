@@ -80,7 +80,7 @@ ok(/C\.start\(\)/.test(sync), 'the Sync page still starts the cloud connection')
 ok(/var READ_SOFT = 1500;/.test(cloud) && !/READ_SOFT = 6000/.test(cloud), 'low data mode starts at 1500 reads a day');
 ok(/lowData\(\) && !\(listenOnly && listenOnly\[n\] && \(n === 'kitchen' \|\| n === 'avail'\)\)/.test(cloud), 'in low data mode the kitchen tickets and the out of stock list stay live on the pages that show them');
 ok(/usage: usage,/.test(cloud) && /d\.fullAt = Date\.now\(\)/.test(cloud), 'cloud.js reports usage and keeps the time of each full download');
-ok(/C\.usage\(\)/.test(sync) && /id="memWarn"/.test(sync) && /marinabays_sync_v2/.test(sync), 'the Sync page shows usage and the sync memory warning');
+ok(/C\.usage\(\)/.test(sync) && /id="memWarn"/.test(sync) && /mbcpadilla_sync_v2/.test(sync), 'the Sync page shows usage and the sync memory warning');
 ok(/Reads counted today/.test(sync) && /Lists this page is watching/.test(sync) && /Last full download/.test(sync) && /Low data mode/.test(sync), 'the Sync page shows reads today, low data mode, the lists this page watches and the last full download');
 names.forEach(function (n) { ok(new RegExp('\\b' + n + ': \'').test(sync.slice(sync.indexOf('var LABEL'), sync.indexOf('var LABEL') + 600)), 'the Sync page has a name for the ' + n + ' list'); });
 

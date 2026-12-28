@@ -15,10 +15,10 @@ function boot(pre) {
 function eq(a, b, m) { var x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) throw new Error((m ? m + ': ' : '') + 'expected ' + y + ' but got ' + x); }
 var tests = []; function test(n, f) { tests.push({ n: n, f: f }); }
 function sell(S, price, pay) { var g = price; var s = S.makeSale([{ name: 'Latte', price: g, qty: 1, addons: [] }], { disc: 0, discs: [], splits: [pay === 'gcash' ? { id: 'gcash', name: 'GCash', cash: false, amt: g } : { id: 'cash', name: 'Cash', cash: true, amt: g }], type: 'dine' }); S.addSale(s); return s; }
-function tickets() { return JSON.parse(store.marinabays_kitchen_v1).tickets; }
+function tickets() { return JSON.parse(store.mbcpadilla_kitchen_v1).tickets; }
 
 test('ending a shift clears that shift\'s open kitchen tickets, and only that shift\'s', function () {
-  var S = boot({ marinabays_kitchen_v1: { tickets: [
+  var S = boot({ mbcpadilla_kitchen_v1: { tickets: [
     { id: 't1', oid: 'o1', shift: 1, t: 1, items: [] }, { id: 't2', oid: 'o2', shift: 1, t: 2, items: [], done: 1, doneT: 5 }, { id: 't3', oid: 'o3', shift: 2, t: 3, items: [] }, { id: 't4', oid: 'o4', shift: null, t: 4, items: [] }, { id: 't5', oid: 'o5', shift: 1, t: 5, items: [], void: 1 }] } });
   S.start(100, 'Ana'); eq(S.current().no, 1); sell(S, 100); S.close('Ana', 200);
   var t = tickets(), by = {}; t.forEach(function (x) { by[x.id] = x; });
@@ -28,8 +28,8 @@ test('ending a shift clears that shift\'s open kitchen tickets, and only that sh
   eq(MBKitchen.recent().some(function (x) { return x.id === 't1'; }), true, 'Recall can still bring it back');
 });
 test('ending a shift with nothing on the kitchen board changes nothing and does not crash', function () {
-  var S = boot({}); S.start(0, 'Ana'); sell(S, 50); var before = store.marinabays_kitchen_v1; S.close('Ana', 50); eq(store.marinabays_kitchen_v1, before);
-  var S2 = boot({ marinabays_kitchen_v1: '{bad' }); S2.start(0, 'Ana'); eq(!!S2.close('Ana', 0), true, 'a broken kitchen list does not stop the shift from closing');
+  var S = boot({}); S.start(0, 'Ana'); sell(S, 50); var before = store.mbcpadilla_kitchen_v1; S.close('Ana', 50); eq(store.mbcpadilla_kitchen_v1, before);
+  var S2 = boot({ mbcpadilla_kitchen_v1: '{bad' }); S2.start(0, 'Ana'); eq(!!S2.close('Ana', 0), true, 'a broken kitchen list does not stop the shift from closing');
 });
 test('the shift report: one row per shift with its money and cash count, deleted and other-mode shifts left out, total adds up', function () {
   var S = boot({}); var d = S.phDate(Date.now());

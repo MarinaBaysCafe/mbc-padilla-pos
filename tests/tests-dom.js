@@ -42,10 +42,10 @@ async function open(file, query, pre) {
   ok(d.querySelectorAll('article.item').length === 1, 'search narrows to one item');
   q.value = 'zzz'; q.dispatchEvent(new dom.window.Event('input')); ok(/Nothing matches/.test(d.getElementById('main').textContent), 'search with no match says so');
   ok(dom.errors.length === 0, 'public page has no script errors ' + dom.errors.join('|'));
-  ok(dom.window.localStorage.getItem('mb_public_menu_v1'), 'menu copy is saved on the phone for next time');
+  ok(dom.window.localStorage.getItem('mbcpadilla_s_public_menu_v1'), 'menu copy is saved on the phone for next time');
   dom.window.close();
   // ---- bad table, and fetch fails with a saved copy, then without
-  dom = await open('apps/public-menu/', '?table=%3Cb%3E', w => { w.fetch = () => Promise.reject(new Error('offline')); w.localStorage.setItem('mb_public_menu_v1', JSON.stringify({ snap: JSON.parse(rest.fields.json.stringValue), t: '2026-11-24T01:02:03Z' })); });
+  dom = await open('apps/public-menu/', '?table=%3Cb%3E', w => { w.fetch = () => Promise.reject(new Error('offline')); w.localStorage.setItem('mbcpadilla_s_public_menu_v1', JSON.stringify({ snap: JSON.parse(rest.fields.json.stringValue), t: '2026-11-24T01:02:03Z' })); });
   d = dom.window.document;
   ok(d.getElementById('tableChip').hidden, 'a bad table value is ignored');
   ok(d.querySelectorAll('section').length === 2 && /saved on this phone/.test(d.getElementById('foot').textContent), 'offline: the saved menu is shown and says so');
@@ -74,7 +74,7 @@ async function open(file, query, pre) {
   dom.window.close();
   // ---- menu app publish box
   let published = null;
-  dom = await open('apps/menu/', '', w => { w.__st = { user: null }; w.localStorage.setItem('marinabays_menu_v1', JSON.stringify(require('./fixtures').menu())); });
+  dom = await open('apps/menu/', '', w => { w.__st = { user: null }; w.localStorage.setItem('mbcpadilla_menu_v1', JSON.stringify(require('./fixtures').menu())); });
   d = dom.window.document;
   ok(/Not published yet/.test(d.getElementById('pubStatus').textContent) && /Sign in on the Sync page/.test(d.getElementById('pubStatus').textContent) && d.getElementById('pubGo').disabled, 'menu app: not signed in, button is off and says why');
   dom.window.MBCloud = Object.assign(dom.window.MBCloud || {}, { status: () => ({ user: 'a@b.c' }), publishMenu: async j => { published = j; } });

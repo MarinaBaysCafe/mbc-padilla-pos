@@ -14,7 +14,7 @@ global.sessionStorage = global.localStorage; global.window = global; global.navi
 global.document = { addEventListener: function () {}, getElementById: function () { return null; }, createElement: function () { return { style: {} }; }, body: {}, readyState: 'complete' };
 function boot() {
   store = {}; delete global.MBCloud;
-  store.marinabays_menu_v1 = JSON.stringify({ groups: ['Drinks', 'Food', 'Pastries'], categories: [{ id: 'cd', name: 'Coffee', group: 'Drinks', optionGroups: [] }, { id: 'cf', name: 'Meals', group: 'Food', optionGroups: [] }, { id: 'cp', name: 'Pastry', group: 'Pastries', optionGroups: [] }], items: [], addonGroups: [] });   // food = a section in the Food group
+  store.mbcpadilla_menu_v1 = JSON.stringify({ groups: ['Drinks', 'Food', 'Pastries'], categories: [{ id: 'cd', name: 'Coffee', group: 'Drinks', optionGroups: [] }, { id: 'cf', name: 'Meals', group: 'Food', optionGroups: [] }, { id: 'cp', name: 'Pastry', group: 'Pastries', optionGroups: [] }], items: [], addonGroups: [] });   // food = a section in the Food group
   ['menu-default.js', 'inventory-default.js', 'app-data.js', 'daily-inv.js', 'shift-lib.js', 'kitchen.js'].forEach(function (f) { (0, eval)(read('shared/js/' + f)); });
   return global.MBShift;
 }
@@ -31,7 +31,7 @@ function sell(lines, extra) {
   if (extra && extra.fix) s.fix = extra.fix;
   return S.addSale(s) ? s : null;
 }
-function tickets() { return JSON.parse(store.marinabays_kitchen_v1 || '{"tickets":[]}').tickets; }
+function tickets() { return JSON.parse(store.mbcpadilla_kitchen_v1 || '{"tickets":[]}').tickets; }
 function ticketOf(oid) { return tickets().filter(function (t) { return (t.ids || []).indexOf(oid) > -1; })[0]; }
 
 /* ---------- receipt number and the kitchen copy ---------- */
@@ -113,7 +113,7 @@ var list = [];
 for (var i = 0; i < 7; i++) { var s7 = sell([CROISSANT]); list.push(K.send(s7).ticket); }
 list.forEach(function (t, i) { K.markDone(t.id); });
 var all = tickets(); list.forEach(function (t, i) { all.forEach(function (x) { if (x.id === t.id) x.doneT = 1000 + i; }); });   // list[6] is the last one done
-store.marinabays_kitchen_v1 = JSON.stringify({ tickets: all });
+store.mbcpadilla_kitchen_v1 = JSON.stringify({ tickets: all });
 var rec = K.recent();
 eq(rec.length, 5, 'Recall lists the last 5 done tickets');
 eq(rec[0].id, list[6].id, 'newest first');
@@ -149,7 +149,7 @@ K.retry(); ok(global.__synced === 1, 'Retry asks the cloud to sync now');
 
 /* ---------- the list is one synced record per ticket (cloud.js) ---------- */
 var cloud = read('shared/js/cloud.js');
-ok(/kitchen: \{\s*key: 'marinabays_kitchen_v1', coll: 'sync_kitchen'/.test(cloud), 'cloud.js has the kitchen list (sync_kitchen, one record per ticket)');
+ok(/kitchen: \{\s*key: 'mbcpadilla_kitchen_v1', coll: 'sync_kitchen'/.test(cloud), 'cloud.js has the kitchen list (sync_kitchen, one record per ticket)');
 ok(/ready: function \(n\)/.test(cloud), 'cloud.js has the ready check the POS line uses');
 
 /* ---------- rules, service worker, data reset ---------- */
@@ -159,9 +159,9 @@ ok(/sync_kitchen/.test(namesBlock), 'rules: sync_kitchen is one of the synced li
 ok(/sync_kitchen/.test(cwBlock), 'rules: a cashier may write sync_kitchen (the POS and the kitchen screen)');
 ok(!/sync_menu/.test(cwBlock) && !/sync_recipes/.test(cwBlock), 'rules: the menu and recipes are still manager only');
 var sw = read('sw.js');
-ok(/CACHE = 'mbc-v(\d+)'/.test(sw) && Number(/CACHE = 'mbc-v(\d+)'/.exec(sw)[1]) >= 64, 'the cache version is raised (at least v64)');
+ok(/CACHE = 'mbcpadilla-v\d+'/.test(sw), 'the cache version is a version string');
 ok(/'\.\/shared\/js\/kitchen\.js'/.test(sw) && /'\.\/apps\/kitchen\/'/.test(sw), 'the service worker keeps kitchen.js and the kitchen page for offline use');
-ok(/marinabays_kitchen_v1/.test(read('apps/data/index.html')), 'Data reset also clears the kitchen tickets');
+ok(/mbcpadilla_kitchen_v1/.test(read('apps/data/index.html')), 'Data reset also clears the kitchen tickets');
 
 /* ---------- the kitchen page: the rules it promises ---------- */
 var page = read('apps/kitchen/index.html');

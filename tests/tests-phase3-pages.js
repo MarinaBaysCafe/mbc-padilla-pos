@@ -6,10 +6,10 @@ var K = require('./jsdom-kit'), ok = K.ok, sleep = K.sleep, fs = require('fs');
 function at(date, hm) { return Date.parse(date + 'T' + hm + ':00+08:00'); }
 function order(id, n, o) { return Object.assign({ id: id, rno: 'P1-' + String(n).padStart(6, '0'), t: at('2026-12-10', '10:00'), shift: 1, n: n, q: n, emp: 'Ana', lines: [{ name: 'Spanish Latte', opt: '16 oz', itemId: 'i1', price: 100, qty: 2, addons: [] }, { name: 'Toast', opt: '', itemId: 'i2', price: 50, qty: 1, addons: [] }], gross: 250, disc: 0, net: 250, pay: 'cash', ca: 250, pays: [], discs: [], v: 1, u: 1, sv: 2 }, o || {}); }
 function base() {
-  return { marinabays_menu_v1: { categories: [{ id: 'c1', name: 'Coffee', group: 'Drinks', sizes: [], optionGroups: [] }], items: [], addonGroups: [] },
-    marinabays_recipes_v1: { recipes: [{ id: 'r1', name: 'Spanish Latte', itemId: 'i1', size: '', ingredients: [{ n: 'Milk', c: '20' }, { n: 'Beans', c: '10' }] }] },
-    marinabays_sales_v1: { sales: [order('s1', 1, { cust: 'Maria Santos' }), order('s2', 2, { gross: 200, disc: 40, net: 160, discs: [{ name: 'Senior Citizen', amt: 40 }], vat: { pct: 12, sales: 0, amt: 0, exempt: 142.86 }, t: at('2026-12-10', '12:00') }), order('s3', 3, { t: at('2026-12-11', '09:00'), cost: 40 })] },
-    marinabays_shifts_v1: { nextNo: 2, hist: [], cur: { id: 'shift-a', no: 1, openedAt: at('2026-12-10', '08:00'), openedBy: 'Ana', startCash: 500, pos: 'POS 1' } } };
+  return { mbcpadilla_menu_v1: { categories: [{ id: 'c1', name: 'Coffee', group: 'Drinks', sizes: [], optionGroups: [] }], items: [], addonGroups: [] },
+    mbcpadilla_recipes_v1: { recipes: [{ id: 'r1', name: 'Spanish Latte', itemId: 'i1', size: '', ingredients: [{ n: 'Milk', c: '20' }, { n: 'Beans', c: '10' }] }] },
+    mbcpadilla_sales_v1: { sales: [order('s1', 1, { cust: 'Maria Santos' }), order('s2', 2, { gross: 200, disc: 40, net: 160, discs: [{ name: 'Senior Citizen', amt: 40 }], vat: { pct: 12, sales: 0, amt: 0, exempt: 142.86 }, t: at('2026-12-10', '12:00') }), order('s3', 3, { t: at('2026-12-11', '09:00'), cost: 40 })] },
+    mbcpadilla_shifts_v1: { nextNo: 2, hist: [], cur: { id: 'shift-a', no: 1, openedAt: at('2026-12-10', '08:00'), openedBy: 'Ana', startCash: 500, pos: 'POS 1' } } };
 }
 function js(w, k) { return JSON.parse(w.localStorage.getItem(k)); }
 function setv(w, el, v) { el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); el.dispatchEvent(new w.Event('change', { bubbles: true })); }
@@ -46,16 +46,24 @@ async function blobBytes(w) { return new Promise(function (r) { var f = new w.Fi
 
   // ---- X-read, manager and cashier ----
   dom = await K.open('apps/shift/', { seed: base(), wait: 1000 }); w = dom.window; d = w.document; $ = function (id) { return d.getElementById(id); };
-  var before = JSON.stringify(js(w, 'marinabays_sales_v1')) + JSON.stringify(js(w, 'marinabays_shifts_v1'));
+  var before = JSON.stringify(js(w, 'mbcpadilla_sales_v1')) + JSON.stringify(js(w, 'mbcpadilla_shifts_v1'));
   ok(!!$('xBtn'), 'x-read: the button is on the open shift'); K.click(w, $('xBtn')); await sleep(100);
+  var shx = $('sheet'); ok(!!shx.querySelector('.sh-head [data-close]') && !!shx.querySelector('.sh-body .rrow') && !!shx.querySelector('.sh-foot #xPrint'), 'x-read: the sheet has a header with a close button, a scrolling body and a footer like End shift, so a long list stays inside the sheet');
   var sheet = $('sheet').textContent;
-  ok(/X-read/.test(sheet) && /still open/.test(sheet) && /Expected cash now/.test(sheet) && /Spanish Latte/.test(sheet) && /Items sold/.test(sheet), 'x-read: a manager sees the sales, the cash drawer and the items sold');
-  ok(before === JSON.stringify(js(w, 'marinabays_sales_v1')) + JSON.stringify(js(w, 'marinabays_shifts_v1')) && js(w, 'marinabays_shifts_v1').cur.no === 1, 'x-read: nothing changed and the shift is still open');
-  ok(JSON.parse(w.localStorage.getItem('marinabays_audit_v1') || '[]').some(function (x) { return x.a === 'X-read'; }), 'x-read: it is in the activity log'); w.close();
-  var cs = base(); cs.marinabays_role_v1 = { role: 'cashier' };
+  ok(/X-read/.test(sheet) && /still open/.test(sheet) && /Expected cash now/.test(sheet) && !/Spanish Latte|Drinks \(|Food \(|Cups used|Lids used/.test(sheet), 'x-read: a manager sees the sales and the cash drawer, with no item, cup or lid lists');
+  ok(before === JSON.stringify(js(w, 'mbcpadilla_sales_v1')) + JSON.stringify(js(w, 'mbcpadilla_shifts_v1')) && js(w, 'mbcpadilla_shifts_v1').cur.no === 1, 'x-read: nothing changed and the shift is still open');
+  ok(JSON.parse(w.localStorage.getItem('mbcpadilla_audit_v1') || '[]').some(function (x) { return x.a === 'X-read'; }), 'x-read: it is in the activity log'); w.close();
+  var cs = base(); cs.mbcpadilla_role_v1 = { role: 'cashier' };
   dom = await K.open('apps/shift/', { seed: cs, wait: 1000 }); w = dom.window; d = w.document; $ = function (id) { return d.getElementById(id); };
-  K.click(w, $('xBtn')); await sleep(100); sheet = $('sheet').textContent;
-  ok(/X-read/.test(sheet) && /Orders/.test(sheet) && /Spanish Latte/.test(sheet) && !/Expected cash|Starting cash|Cash payments|Cash drawer/.test(sheet), 'x-read: a cashier sees the sales and items but no cash figures (blind)'); w.close();
+  ok(!!$('xBtn') && !/Net sales|Gross sales|Expected cash/.test($('shiftBody').textContent), 'x-read: a cashier has the button and the shift screen shows no sales figures');
+  K.click(w, $('xBtn')); await sleep(100);
+  ok(/X-read/.test($('sheet').textContent) && !/Net sales|Gross sales|Expected cash|Cash payments|Starting cash|Cups used/.test($('sheet').textContent), 'x-read: a cashier sees no gross, net or cash');
+  K.click(w, $('sheet').querySelector('[data-close]'));
+  setv(w, $('shiftBody') && (K.click(w, $('endBtn')), $('sheet').querySelector('#enSales input[data-d="1"]')), '1'); K.click(w, $('enOnly')); await sleep(100);
+  if ($('mdlOk') && /does not match/.test(d.body.textContent)) { K.click(w, $('mdlOk')); await sleep(100); }
+  ok(!!$('mdlOk') && !!js(w, 'mbcpadilla_shifts_v1').cur, 'end shift: a cashier confirms the count first'); K.click(w, $('mdlOk')); await sleep(200);
+  var after = $('shiftBody').textContent;
+  ok(!js(w, 'mbcpadilla_shifts_v1').cur && /Short|Over|Balanced/.test(after) && !!$('printResult') && !/Net sales|Gross sales|Expected cash/.test(after), 'end shift: a cashier sees only short or over'); ok(!/(Short|Over) \u20B1/.test(after), 'end shift: no amount for the cashier'); w.close();
 
   // ---- legal receipt lines ----
   dom = await K.open('apps/printers/', { seed: {}, wait: 1000 }); w = dom.window; d = w.document; $ = function (id) { return d.getElementById(id); };
@@ -70,8 +78,8 @@ async function blobBytes(w) { return new Promise(function (r) { var f = new w.Fi
   dom = await K.open('apps/settings/', { seed: {}, wait: 1000 }); w = dom.window; d = w.document; $ = function (id) { return d.getElementById(id); };
   ok(dom.errors.length === 0 && /Your privacy/.test($('polPrivacy').value), 'policies: the editor starts with the draft');
   setv(w, $('polPrivacy'), 'Our privacy words'); K.click(w, $('polSave')); await sleep(60);
-  ok(js(w, 'marinabays_config_v1').policies.privacy === 'Our privacy words' && js(w, 'marinabays_config_v1').policies.v === 2 && /saved/i.test($('polMsg').textContent), 'policies: saved, the version goes up'); w.close();
-  dom = await K.open('apps/policies/', { seed: { marinabays_config_v1: { policies: { privacy: 'Our privacy words', terms: '', refund: '', v: 2 } } }, wait: 800 }); w = dom.window; d = w.document;
+  ok(js(w, 'mbcpadilla_config_v1').policies.privacy === 'Our privacy words' && js(w, 'mbcpadilla_config_v1').policies.v === 2 && /saved/i.test($('polMsg').textContent), 'policies: saved, the version goes up'); w.close();
+  dom = await K.open('apps/policies/', { seed: { mbcpadilla_config_v1: { policies: { privacy: 'Our privacy words', terms: '', refund: '', v: 2 } } }, wait: 800 }); w = dom.window; d = w.document;
   ok(/Our privacy words/.test(d.getElementById('main').textContent) || /words/.test(d.getElementById('main').textContent), 'policies: your own text is shown'); w.close();
 
   // ---- privacy notice in the POS ----
@@ -80,24 +88,24 @@ async function blobBytes(w) { return new Promise(function (r) { var f = new w.Fi
   inp.value = 'Maria'; inp.dispatchEvent(new w.Event('change', { bubbles: true })); await sleep(150);
   ok(!!d.getElementById('mdlOk') && /Your privacy/.test(d.getElementById('sheet') ? d.body.textContent : ''), 'privacy notice: shown when a customer name is first saved');
   K.click(w, d.getElementById('mdlOk')); await sleep(100);
-  ok(w.localStorage.getItem('marinabays_privacy_seen_v1') === '1', 'privacy notice: marked as seen on this phone');
+  ok(w.localStorage.getItem('mbcpadilla_privacy_seen_v1') === '1', 'privacy notice: marked as seen on this phone');
   inp.value = 'Maria S'; inp.dispatchEvent(new w.Event('change', { bubbles: true })); await sleep(150); ok(!d.getElementById('mdlOk'), 'privacy notice: not shown a second time'); w.close();
   inp = null;
 
   // ---- print queue bar ----
-  var q = base(); q.marinabays_printq_v1 = { jobs: [{ id: 's1|sale', order: 's1', kind: 'sale', tries: 3, state: 'failed', err: 'Could not print: printer off', t: Date.now(), last: Date.now(), next: 0 }] };
+  var q = base(); q.mbcpadilla_printq_v1 = { jobs: [{ id: 's1|sale', order: 's1', kind: 'sale', tries: 3, state: 'failed', err: 'Could not print: printer off', t: Date.now(), last: Date.now(), next: 0 }] };
   dom = await K.open('apps/pos/', { seed: q, wait: 1200 }); w = dom.window; d = w.document;
   ok(!d.getElementById('pq').hidden && /1 receipt did not print/.test(d.getElementById('pq').textContent) && /saved/.test(d.getElementById('pq').textContent), 'print queue: the POS shows that a receipt did not print and the order is saved (' + d.getElementById('pq').textContent + ')');
   var calls = 0; w.MBPrinter.print = async function () { calls++; return 'Sent to Printer 1'; };
   K.click(w, d.querySelector('#pq [data-pq]')); await sleep(200);
-  ok(calls === 1 && d.getElementById('pq').hidden && !w.localStorage.getItem('marinabays_printq_v1').includes('s1|sale'), 'print queue: Print again prints it once and the bar goes away'); w.close();
+  ok(calls === 1 && d.getElementById('pq').hidden && !w.localStorage.getItem('mbcpadilla_printq_v1').includes('s1|sale'), 'print queue: Print again prints it once and the bar goes away'); w.close();
 
   // ---- remove a customer name (Data page) ----
   dom = await K.open('apps/data/', { seed: base(), wait: 1000 }); w = dom.window; d = w.document; $ = function (id) { return d.getElementById(id); };
   setv(w, $('custQ'), 'maria'); ok(/1 order has this name/.test($('custInfo').textContent) && !$('custGo').hidden, 'customer data: finds the orders with a name');
   K.click(w, $('custGo')); await sleep(200); ok(!!d.getElementById('mdlOk'), 'customer data: asks for a reason'); K.click(w, d.getElementById('mdlOk')); await sleep(400);
-  var sold = js(w, 'marinabays_sales_v1').sales; ok(sold.length === 3 && !sold.some(function (x) { return x.cust; }) && sold[0].net === 250, 'customer data: the name is gone, all 3 sales and the money are still there');
-  var lg = JSON.parse(w.localStorage.getItem('marinabays_audit_v1') || '[]'); ok(lg.some(function (x) { return x.a === 'Remove customer name'; }) && JSON.stringify(lg).indexOf('Maria') === -1, 'customer data: it is logged without the name'); w.close();
+  var sold = js(w, 'mbcpadilla_sales_v1').sales; ok(sold.length === 3 && !sold.some(function (x) { return x.cust; }) && sold[0].net === 250, 'customer data: the name is gone, all 3 sales and the money are still there');
+  var lg = JSON.parse(w.localStorage.getItem('mbcpadilla_audit_v1') || '[]'); ok(lg.some(function (x) { return x.a === 'Remove customer name'; }) && JSON.stringify(lg).indexOf('Maria') === -1, 'customer data: it is logged without the name'); w.close();
 
   // ---- Home and Sync ----
   dom = await K.open('apps/home/', { seed: base(), wait: 1000 }); w = dom.window; d = w.document;

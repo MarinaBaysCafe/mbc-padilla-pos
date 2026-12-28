@@ -35,57 +35,57 @@ function sell(S, o) { var s = mk(S, o); return S.addSale(s) ? s : null; }
 function oldOrder(i) { return { id: 'sale-old-' + i, rno: 'P1-' + String(i).padStart(6, '0'), t: 1700000000000 + i * 60000, shift: 1 + Math.floor(i / 100), n: i, lines: [{ name: 'Latte', opt: '16 oz', price: 100.5, qty: 1, addons: [] }], gross: 100.5, disc: 0, net: 100.5, pay: 'cash', pays: [], discs: [], v: 1, u: 1, sv: 2 }; }
 function oldData(n) {
   var sales = []; for (var i = 1; i <= n; i++) sales.push(oldOrder(i)); var hist = []; for (var k = 1; k <= Math.ceil(n / 100); k++) hist.push({ no: k, openedAt: 1, closedAt: 2, net: 1, openedBy: 'Ana', startCash: 0, orders: 100, v: 1, u: 1, sv: 2 });
-  return { marinabays_sales_v1: { sales: sales }, marinabays_shifts_v1: { nextNo: hist.length + 1, cur: null, hist: hist } };
+  return { mbcpadilla_sales_v1: { sales: sales }, mbcpadilla_shifts_v1: { nextNo: hist.length + 1, cur: null, hist: hist } };
 }
-function recentBackup() { store.marinabays_backup_v1 = JSON.stringify({ t: Date.now(), size: 1 }); }
+function recentBackup() { store.mbcpadilla_backup_v1 = JSON.stringify({ t: Date.now(), size: 1 }); }
 async function move(n) { await boot({ fresh: true, ls: oldData(n) }); recentBackup(); var r = await MBOrderDB.migrate({ requireBackupWithin: 600000 }); if (!r.ok) throw new Error('move failed: ' + r.error); return r; }
 function stored(k) { return JSON.parse(store[k]); }
 
 /* ---------- the move ---------- */
 test('the move: backup copy, copy, check, switch. The old copy is untouched and the order count and money match', async function () {
   var r = await move(300); eq(r.ok, true); eq([r.totals.orders, r.totals.shifts, r.totals.centavos], [300, 3, 300 * 10050]);
-  eq(MBOrderDB.mode(), 'idb'); eq(MBOrderDB.status().verified.orders, 300); eq(stored('marinabays_sales_v1').sales.length, 300, 'the old copy is still there');
+  eq(MBOrderDB.mode(), 'idb'); eq(MBOrderDB.status().verified.orders, 300); eq(stored('mbcpadilla_sales_v1').sales.length, 300, 'the old copy is still there');
   var db = await MBOrderDB.open(), n = await new Promise(function (res) { var t = db.transaction(['backup'], 'readonly'), q = t.objectStore('backup').count(); q.onsuccess = function () { res(q.result); }; }); eq(n, 1, 'a verbatim backup copy is in the new storage');
   var S = await boot(); eq(S.idbMode(), true); eq(S.sales().length, 300); eq(S.storeTotals(), { orders: 300, centavos: 300 * 10050, shifts: 3 }); eq(S.shifts().hist.length, 3); eq(S.shifts().nextNo, 4);
 });
 test('the move refuses without a recent backup file, when already moved, and when IndexedDB is missing; nothing changes', async function () {
   await boot({ fresh: true, ls: oldData(5) });
   var a = await MBOrderDB.migrate({ requireBackupWithin: 600000 }); eq(a.ok, false); eq(/backup file first/.test(a.error), true); eq(MBOrderDB.mode(), 'ls');
-  store.marinabays_backup_v1 = JSON.stringify({ t: Date.now() - 3600000 }); eq((await MBOrderDB.migrate({ requireBackupWithin: 600000 })).ok, false, 'a backup from an hour ago is not recent');
+  store.mbcpadilla_backup_v1 = JSON.stringify({ t: Date.now() - 3600000 }); eq((await MBOrderDB.migrate({ requireBackupWithin: 600000 })).ok, false, 'a backup from an hour ago is not recent');
   recentBackup(); var saveIdb = global.indexedDB; global.indexedDB = undefined; eq((await MBOrderDB.migrate({ requireBackupWithin: 600000 })).ok, false); global.indexedDB = saveIdb;
   eq((await MBOrderDB.migrate({ requireBackupWithin: 600000 })).ok, true); eq((await MBOrderDB.migrate({ requireBackupWithin: 600000 })).ok, false, 'already moved');
 });
 test('a copy that does not check out is thrown away and the phone stays as it was', async function () {
   await boot({ fresh: true, ls: oldData(40) }); recentBackup(); dropPut = 'sale-old-17';
   var r = await MBOrderDB.migrate({ requireBackupWithin: 600000 }); dropPut = null; eq(r.ok, false); eq(/check failed/.test(r.error), true, r.error); eq(MBOrderDB.mode(), 'ls');
-  var t = await MBOrderDB.readTotals(); eq(t.orders, 0, 'the half copy was removed'); eq(stored('marinabays_sales_v1').sales.length, 40, 'the old copy is untouched');
+  var t = await MBOrderDB.readTotals(); eq(t.orders, 0, 'the half copy was removed'); eq(stored('mbcpadilla_sales_v1').sales.length, 40, 'the old copy is untouched');
   var S = await boot(); eq(S.sales().length, 40, 'the phone keeps working on the old storage');
 });
 test('old data with broken records moves too, and the broken ones are kept (not counted, not lost)', async function () {
-  var d = oldData(20); d.marinabays_sales_v1.sales.push({ id: 'broken-1', net: 'x' }, null, 5); await boot({ fresh: true, ls: d }); recentBackup();
+  var d = oldData(20); d.mbcpadilla_sales_v1.sales.push({ id: 'broken-1', net: 'x' }, null, 5); await boot({ fresh: true, ls: d }); recentBackup();
   var r = await MBOrderDB.migrate({ requireBackupWithin: 600000 }); eq(r.ok, true); var S = await boot(); eq(S.sales().length, 20); eq(MBProblems.count(), 3, 'the three broken records are still known'); eq(S.salesText().indexOf('broken-1') > -1, true);
 });
 
 /* ---------- saving ---------- */
 test('saving in the new storage: the write-ahead entry first, IndexedDB confirms and clears it, a restart shows the order, the old copy stays up to date', async function () {
   await move(50); var S = await boot(); S.start(0, 'Ana'); var a = sell(S); eq(!!a, true);
-  eq(!!store.marinabays_wal_v1, true, 'the safety entry exists right after the save'); eq(!!stored('marinabays_wal_v1').sales[a.id], true);
-  await MBOrderDB.idle(); eq(store.marinabays_wal_v1, undefined, 'IndexedDB confirmed, the entry is gone');
-  eq(stored('marinabays_sales_v1').sales.some(function (x) { return x.id === a.id; }), true, 'the old copy was written too (it still fits)');
+  eq(!!store.mbcpadilla_wal_v1, true, 'the safety entry exists right after the save'); eq(!!stored('mbcpadilla_wal_v1').sales[a.id], true);
+  await MBOrderDB.idle(); eq(store.mbcpadilla_wal_v1, undefined, 'IndexedDB confirmed, the entry is gone');
+  eq(stored('mbcpadilla_sales_v1').sales.some(function (x) { return x.id === a.id; }), true, 'the old copy was written too (it still fits)');
   var S2 = await boot(); eq(S2.sales().length, 51); eq(S2.sales().filter(function (x) { return x.id === a.id; })[0].rno, 'P1-000051', 'the receipt number carries on after the 50 old orders'); eq(S2.current().openedBy, 'Ana', 'the open shift is there');
 });
 test('a crash in the middle of a save loses nothing: the entry puts the order back at the next start', async function () {
   await move(10); var S = await boot(); S.start(0, 'Ana'); await MBOrderDB.idle(); idbFail = true; var a = sell(S), b = sell(S); eq(!!a && !!b, true, 'the sales were accepted');
-  eq(Object.keys(stored('marinabays_wal_v1').sales).length, 2); // phone dies here: IndexedDB never got them
-  var S2 = await boot(); eq(S2.sales().length, 12, 'both orders are back'); await MBOrderDB.idle(); eq(store.marinabays_wal_v1, undefined); var t = await MBOrderDB.readTotals(); eq(t.orders, 12, 'and now in IndexedDB');
+  eq(Object.keys(stored('mbcpadilla_wal_v1').sales).length, 2); // phone dies here: IndexedDB never got them
+  var S2 = await boot(); eq(S2.sales().length, 12, 'both orders are back'); await MBOrderDB.idle(); eq(store.mbcpadilla_wal_v1, undefined); var t = await MBOrderDB.readTotals(); eq(t.orders, 12, 'and now in IndexedDB');
   var S3 = await boot(); eq(S3.sales().length, 12, 'not twice'); eq(S3.current().openedBy, 'Ana');
 });
 test('IndexedDB failing for a while: sales keep working, the entry holds everything, it is retried and cleared when IndexedDB is back', async function () {
-  await move(5); var S = await boot(); S.start(0, 'Ana'); idbFail = true; for (var i = 0; i < 5; i++) sell(S); await sleep(30); eq(Object.keys(stored('marinabays_wal_v1').sales).length >= 5, true); eq(MBOrderDB.status().error !== '', true, 'the error is visible to the status');
-  idbFail = false; await MBOrderDB.flush(); await MBOrderDB.idle(); eq(store.marinabays_wal_v1, undefined); eq((await MBOrderDB.readTotals()).orders, 10);
+  await move(5); var S = await boot(); S.start(0, 'Ana'); idbFail = true; for (var i = 0; i < 5; i++) sell(S); await sleep(30); eq(Object.keys(stored('mbcpadilla_wal_v1').sales).length >= 5, true); eq(MBOrderDB.status().error !== '', true, 'the error is visible to the status');
+  idbFail = false; await MBOrderDB.flush(); await MBOrderDB.idle(); eq(store.mbcpadilla_wal_v1, undefined); eq((await MBOrderDB.readTotals()).orders, 10);
 });
 test('a full phone: if the safety entry cannot be written the sale is refused, the cart is kept, nothing is half saved', async function () {
-  await move(5); var S = await boot(); S.start(0, 'Ana'); await MBOrderDB.idle(); var before = (await MBOrderDB.readTotals()).orders; failKey = 'marinabays_wal_v1';
+  await move(5); var S = await boot(); S.start(0, 'Ana'); await MBOrderDB.idle(); var before = (await MBOrderDB.readTotals()).orders; failKey = 'mbcpadilla_wal_v1';
   var x = mk(S); eq(S.addSale(x), false); failKey = null; eq(S.sales().length, 5); await MBOrderDB.idle(); eq((await MBOrderDB.readTotals()).orders, before); eq(S.addSale(x), true, 'the same order saves when there is room'); eq(S.sales().length, 6);
 });
 test('a double tap or a retry in the new storage saves one order', async function () {
@@ -110,47 +110,47 @@ test('test mode keeps real and test orders apart in the new storage', async func
 test('two tabs of the same phone: a save in one reaches the other, newer wins, nothing is duplicated', async function () {
   await move(3); var S = await boot(); S.start(0, 'Ana'); await MBOrderDB.idle();
   var theirs = Object.assign(oldOrder(900), { id: 'sale-other-tab', shift: 1, rno: 'P2-000001' }); var w = { g: 1, t: 1, sales: { 'sale-other-tab': theirs }, hist: {}, badSales: null, badHist: null, meta: null, extra: null };
-  listeners.filter(function (l) { return l[0] === 'storage'; }).forEach(function (l) { l[1]({ key: 'marinabays_wal_v1', newValue: JSON.stringify(w) }); });
+  listeners.filter(function (l) { return l[0] === 'storage'; }).forEach(function (l) { l[1]({ key: 'mbcpadilla_wal_v1', newValue: JSON.stringify(w) }); });
   eq(S.sales().some(function (x) { return x.id === 'sale-other-tab'; }), true, 'the order from the other tab shows up'); eq(S.sales().length, 4);
   var newer = Object.assign({}, theirs, { v: 3, u: 5, del: { t: 9, by: 'X', why: 'x' } }); w.sales['sale-other-tab'] = newer;
-  listeners.filter(function (l) { return l[0] === 'storage'; }).forEach(function (l) { l[1]({ key: 'marinabays_wal_v1', newValue: JSON.stringify(w) }); });
+  listeners.filter(function (l) { return l[0] === 'storage'; }).forEach(function (l) { l[1]({ key: 'mbcpadilla_wal_v1', newValue: JSON.stringify(w) }); });
   eq(S.sales().length, 3, 'the delete from the other tab is taken'); w.sales['sale-other-tab'] = Object.assign({}, theirs, { v: 1 });
-  listeners.filter(function (l) { return l[0] === 'storage'; }).forEach(function (l) { l[1]({ key: 'marinabays_wal_v1', newValue: JSON.stringify(w) }); }); eq(S.sales().length, 3, 'an old copy does not bring it back');
+  listeners.filter(function (l) { return l[0] === 'storage'; }).forEach(function (l) { l[1]({ key: 'mbcpadilla_wal_v1', newValue: JSON.stringify(w) }); }); eq(S.sales().length, 3, 'an old copy does not bring it back');
 });
 
 /* ---------- the cloud and other readers ---------- */
 test('cloud adapter: rawObject gives every order, applyRemote saves what the cloud sends, and nothing works before the orders are loaded', async function () {
-  await move(5); var S = await boot({ wait: false }); eq(S.isReady(), false); eq(S.rawObject('marinabays_sales_v1'), null, 'not loaded: no data, so the cloud skips the list'); eq(S.applyRemote('marinabays_sales_v1', { sales: [] }), false);
-  await new Promise(function (r) { S.ready(r); }); var o = S.rawObject('marinabays_sales_v1'); eq(o.sales.length, 5);
-  var add = Object.assign(oldOrder(77), { id: 'sale-from-cloud' }); o.sales = o.sales.concat([add]); eq(S.applyRemote('marinabays_sales_v1', o), true); eq(S.sales().length, 6); await MBOrderDB.idle(); eq((await MBOrderDB.readTotals()).orders, 6);
-  var h = S.rawObject('marinabays_shifts_v1'); eq(h.hist.length, 1);
+  await move(5); var S = await boot({ wait: false }); eq(S.isReady(), false); eq(S.rawObject('mbcpadilla_sales_v1'), null, 'not loaded: no data, so the cloud skips the list'); eq(S.applyRemote('mbcpadilla_sales_v1', { sales: [] }), false);
+  await new Promise(function (r) { S.ready(r); }); var o = S.rawObject('mbcpadilla_sales_v1'); eq(o.sales.length, 5);
+  var add = Object.assign(oldOrder(77), { id: 'sale-from-cloud' }); o.sales = o.sales.concat([add]); eq(S.applyRemote('mbcpadilla_sales_v1', o), true); eq(S.sales().length, 6); await MBOrderDB.idle(); eq((await MBOrderDB.readTotals()).orders, 6);
+  var h = S.rawObject('mbcpadilla_shifts_v1'); eq(h.hist.length, 1);
 });
 test('backup in the new storage: the file has every order (not the old copy), a restore adds what is missing and never removes a newer order', async function () {
   await move(10); var S = await boot(); S.start(0, 'Ana'); var a = sell(S); await MBOrderDB.idle(); var file = JSON.stringify(MBBackup.build()), ks = JSON.parse(file).keys;
-  eq(JSON.parse(ks.marinabays_sales_v1).sales.length, 11, 'the new order is in the file even though the old copy may be stale'); eq(ks.marinabays_wal_v1 === undefined && ks.marinabays_orderstore_v1 === undefined, true);
+  eq(JSON.parse(ks.mbcpadilla_sales_v1).sales.length, 11, 'the new order is in the file even though the old copy may be stale'); eq(ks.mbcpadilla_wal_v1 === undefined && ks.mbcpadilla_orderstore_v1 === undefined, true);
   var b = sell(S); S.deleteSale(a.id, { mgr: true }); await MBOrderDB.idle(); var c = MBBackup.check(file); eq(c.ok, true, c.error); var pv = MBBackup.preview(c); eq(pv.orders.keepHere >= 1, true, 'the delete made after the backup is newer');
   eq(MBBackup.restore(c).ok, true); eq(S.sales().filter(function (x) { return x.id === b.id; }).length, 1, 'the newer order stays'); eq(S.deleted().sales.some(function (x) { return x.id === a.id; }), true, 'and the newer delete stays'); await MBOrderDB.idle(); eq((await MBOrderDB.readTotals()).orders, 12);
 });
 test('restoring onto an empty phone (new storage) brings every order back and saves them', async function () {
   await move(30); var S = await boot(); var file = JSON.stringify(MBBackup.build()); await boot({ fresh: true }); var s2 = await boot(); eq(s2.sales().length, 0);
-  store.marinabays_orderstore_v1 = JSON.stringify({ mode: 'idb', at: 1, dual: false }); s2 = await boot(); eq(s2.idbMode(), true); eq(MBBackup.restore(MBBackup.check(file)).ok, true); eq(s2.sales().length, 30); await MBOrderDB.idle(); eq((await MBOrderDB.readTotals()).orders, 30);
+  store.mbcpadilla_orderstore_v1 = JSON.stringify({ mode: 'idb', at: 1, dual: false }); s2 = await boot(); eq(s2.idbMode(), true); eq(MBBackup.restore(MBBackup.check(file)).ok, true); eq(s2.sales().length, 30); await MBOrderDB.idle(); eq((await MBOrderDB.readTotals()).orders, 30);
 });
 test('the inventory sheet reads the orders from memory in the new storage, and changes nothing when the orders are not loaded', async function () {
-  await move(2); store.marinabays_dailyinv_v1 = JSON.stringify({ v: 2, sheets: { bar: 'Cups' }, days: {}, settings: {} });
+  await move(2); store.mbcpadilla_dailyinv_v1 = JSON.stringify({ v: 2, sheets: { bar: 'Cups' }, days: {}, settings: {} });
   var S = await boot(); S.start(0, 'Ana'); var s = mk(S); s.lines[0].cup = '16oz dabba'; s.lines[0].qty = 2; S.addSale(s); S.close('Ana', 5); await MBOrderDB.idle();
   var w = MBDailyInv.wantsByDate([S.phDate(Date.now())]); eq(w[S.phDate(Date.now())]['16oz dabba'], 2, 'computed from the loaded orders');
-  var S2 = await boot({ wait: false }); var before = store.marinabays_dailyinv_v1; eq(MBDailyInv.wantsByDate([S.phDate(Date.now())]), null, 'not loaded yet: no answer'); eq(MBDailyInv.syncDates([S.phDate(Date.now())]), 0); eq(store.marinabays_dailyinv_v1, before, 'the sheet is not reset to zero');
+  var S2 = await boot({ wait: false }); var before = store.mbcpadilla_dailyinv_v1; eq(MBDailyInv.wantsByDate([S.phDate(Date.now())]), null, 'not loaded yet: no answer'); eq(MBDailyInv.syncDates([S.phDate(Date.now())]), 0); eq(store.mbcpadilla_dailyinv_v1, before, 'the sheet is not reset to zero');
   await new Promise(function (r) { S2.ready(r); });
 });
 test('the problems list works in the new storage', async function () {
-  var d = oldData(5); d.marinabays_sales_v1.sales.push({ id: 'bad', net: 'x' }); await boot({ fresh: true, ls: d }); recentBackup(); await MBOrderDB.migrate({ requireBackupWithin: 600000 }); await boot(); eq(MBProblems.scan().length, 1);
+  var d = oldData(5); d.mbcpadilla_sales_v1.sales.push({ id: 'bad', net: 'x' }); await boot({ fresh: true, ls: d }); recentBackup(); await MBOrderDB.migrate({ requireBackupWithin: 600000 }); await boot(); eq(MBProblems.scan().length, 1);
 });
 
 /* ---------- when it cannot open ---------- */
 test('set to the new storage but it cannot be opened: saving is OFF (never a quiet fall back to the old copy), pages still open, a message shows', async function () {
   await move(5); idbFail = false; var savedOpen = indexedDB.open; global.indexedDB = { open: function () { throw new Error('storage disabled'); } };
   var S = await boot({ wait: false }); await new Promise(function (r) { S.ready(r); }); eq(S.isReady(), false); eq(/could not be opened/.test(S.storeError()), true, S.storeError());
-  S.start(0, 'Ana'); eq(S.saveShifts(), false, 'nothing can be saved'); eq(S.addSale(mk(S)), false, 'a sale is refused (the cart is kept)'); eq(S.saveSales(), false); eq(stored('marinabays_sales_v1').sales.length, 5, 'the old copy was not touched'); resetDb();
+  S.start(0, 'Ana'); eq(S.saveShifts(), false, 'nothing can be saved'); eq(S.addSale(mk(S)), false, 'a sale is refused (the cart is kept)'); eq(S.saveSales(), false); eq(stored('mbcpadilla_sales_v1').sales.length, 5, 'the old copy was not touched'); resetDb();
 });
 
 /* ---------- going back and approving ---------- */
@@ -161,9 +161,9 @@ test('go back to the old storage: the data is written back and the phone uses it
 });
 test('delete the old copy only after 7 days and a good daily check, and only when approved', async function () {
   await move(10); var S = await boot(); eq(MBOrderDB.canFinish().ok, false); eq(/7 days/.test(MBOrderDB.canFinish().why), true);
-  var f = JSON.parse(store.marinabays_orderstore_v1); f.at = Date.now() - 8 * 86400000; f.lastCheck = { ok: false, at: Date.now() }; store.marinabays_orderstore_v1 = JSON.stringify(f); eq(MBOrderDB.canFinish().ok, false, 'a failed check blocks it');
+  var f = JSON.parse(store.mbcpadilla_orderstore_v1); f.at = Date.now() - 8 * 86400000; f.lastCheck = { ok: false, at: Date.now() }; store.mbcpadilla_orderstore_v1 = JSON.stringify(f); eq(MBOrderDB.canFinish().ok, false, 'a failed check blocks it');
   var c = await MBOrderDB.check(S.storeTotals()); eq(c.ok, true); eq(MBOrderDB.canFinish().ok, true); var done = await MBOrderDB.finish(); eq(done.ok, true);
-  eq(store.marinabays_sales_v1, undefined, 'the old copy is gone'); eq(store.marinabays_shifts_v1, undefined); var S2 = await boot(); eq(S2.sales().length, 10, 'the new storage has everything'); eq(MBOrderDB.status().finished, true);
+  eq(store.mbcpadilla_sales_v1, undefined, 'the old copy is gone'); eq(store.mbcpadilla_shifts_v1, undefined); var S2 = await boot(); eq(S2.sales().length, 10, 'the new storage has everything'); eq(MBOrderDB.status().finished, true);
 });
 test('the daily check notices when IndexedDB and memory disagree', async function () {
   await move(10); var S = await boot(); await MBOrderDB.idle(); var t = S.storeTotals(); t.orders++; var c = await MBOrderDB.check(t); eq(c.ok, false); eq(MBOrderDB.status().lastCheck.ok, false);
@@ -205,8 +205,8 @@ test('speed with 6,000 and 20,000 orders: the old storage against the new one (f
   for (var N of [6000, 20000]) {
     var d = oldData(N); await boot({ fresh: true, ls: d }); var S = MBShift; S.start(0, 'Ana');
     var t0 = process.hrtime.bigint(); sell(S); var lsAdd = Number(process.hrtime.bigint() - t0) / 1e6;
-    store.marinabays_backup_v1 = JSON.stringify({ t: Date.now() }); t0 = process.hrtime.bigint(); var m = await MBOrderDB.migrate({ requireBackupWithin: 600000 }); var mig = Number(process.hrtime.bigint() - t0) / 1e6; if (!m.ok) throw new Error(m.error);
-    store.marinabays_sales_v1 = 'x'; store.marinabays_shifts_v1 = 'x'; var f = JSON.parse(store.marinabays_orderstore_v1); f.dual = false; store.marinabays_orderstore_v1 = JSON.stringify(f);
+    store.mbcpadilla_backup_v1 = JSON.stringify({ t: Date.now() }); t0 = process.hrtime.bigint(); var m = await MBOrderDB.migrate({ requireBackupWithin: 600000 }); var mig = Number(process.hrtime.bigint() - t0) / 1e6; if (!m.ok) throw new Error(m.error);
+    store.mbcpadilla_sales_v1 = 'x'; store.mbcpadilla_shifts_v1 = 'x'; var f = JSON.parse(store.mbcpadilla_orderstore_v1); f.dual = false; store.mbcpadilla_orderstore_v1 = JSON.stringify(f);
     t0 = process.hrtime.bigint(); var S2 = await boot(); var hyd = Number(process.hrtime.bigint() - t0) / 1e6; S2.start(0, 'Ana');
     t0 = process.hrtime.bigint(); var a = sell(S2); var add = Number(process.hrtime.bigint() - t0) / 1e6; t0 = process.hrtime.bigint(); await MBOrderDB.idle(); var fl = Number(process.hrtime.bigint() - t0) / 1e6;
     var S3 = await boot(); eq(S3.sales().length, N + 2, 'all orders there after a restart (' + N + ', plus the two sold in the test)');
